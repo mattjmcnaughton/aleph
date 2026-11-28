@@ -1,3 +1,10 @@
+# [1.66.0](https://github.com/mattjmcnaughton/aleph/compare/v1.65.0...v1.66.0) (2026-11-28)
+
+
+### Features
+
+* **model-keys:** per-user OpenRouter keys behind a dark model_keys flag ([ae59ff3](https://github.com/mattjmcnaughton/aleph/commit/ae59ff3e1d573a9d40a5ff01cffbf088d31d0a4a))
+
 # [1.65.0](https://github.com/mattjmcnaughton/aleph/compare/v1.64.0...v1.65.0) (2026-11-28)
 
 
