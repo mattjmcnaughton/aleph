@@ -38,6 +38,11 @@ class User(Base, UUIDAuditMixin):
     """
 
     __tablename__ = "users"
+
+    # Not a column. Set on the request's own instance when an API key
+    # authenticated it (``dependencies.resolve_api_key_user``): a key acts with
+    # learner powers only, so ``authz.is_admin`` is false for it.
+    acting_by_api_key = False
     __table_args__ = (
         UniqueConstraint("issuer", "subject", name="uq_users_issuer_subject"),
         UniqueConstraint("handle", name="uq_users_handle"),

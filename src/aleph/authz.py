@@ -30,8 +30,11 @@ def is_admin(user: User, settings: Settings) -> bool:
     ``@``, compared case-insensitively and exactly (no subdomain or suffix
     matching) — is one of ``settings.admin_email_domain_set``. A missing email
     (the provider dropped an unverified one) or an address with no ``@`` is
-    never an admin.
+    never an admin. Neither is a request an API key authenticated: a key
+    gets regular learner powers only, whoever owns it.
     """
+    if user.acting_by_api_key:
+        return False
     if not user.email or "@" not in user.email:
         return False
     domain = user.email.rsplit("@", 1)[1].lower()

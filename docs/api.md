@@ -92,7 +92,7 @@ the model picker and rate limits behave identically:
 | Client | Credential | Obtained by |
 | ------ | ---------- | ----------- |
 | Web SPA | First-party signed `session` cookie (HttpOnly, SameSite=Lax) | The server-side OIDC code flow: `GET /auth/login` → provider → `GET /auth/callback`. `POST /auth/logout` clears it. |
-| Scripts | `Authorization: Bearer <API key>` | **Settings → API keys** in the web client. Acts as its owner on every route except key management (`/api/v1/api-keys`, OAuth consent: `403 browser_session_required`). `401` when revoked or while the owner's `mcp` flag is off. OAuth connection tokens are not accepted here, only at `/mcp` ([mcp.md](mcp.md)). |
+| Scripts | `Authorization: Bearer <API key>` | **Settings → API keys** in the web client. Acts as its owner with **learner powers only**, even for an admin (no admin routes, model picker or rate-limit exemption; `auth/session` reports `is_admin: false`), on every route except key management (`/api/v1/api-keys`, OAuth consent: `403 browser_session_required`). `401` when revoked or while the owner's `mcp` flag is off. OAuth connection tokens are not accepted here, only at `/mcp` ([mcp.md](mcp.md)). |
 | Native app (iOS) | `Authorization: Bearer <access token>` | The app itself, as a **public** OIDC client running Authorization Code + PKCE (`S256`) against the same provider (`OIDC_ISSUER`), requesting scopes `openid profile email` and the API audience. |
 
 **Bearer tokens** (`aleph/bearer.py`) are JWT access tokens, validated on every

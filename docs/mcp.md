@@ -36,8 +36,10 @@ provider's token is never passed through to `/api/v1` (MCP authorization spec,
   and revoking stamps `revoked_at` and keeps the row, so revoked keys stay
   listed. A revoked key is `401` on its next request.
 - **A hand-made key also calls the API directly**, as in accanto. Sent to
-  `/api/v1` it acts as its owner, with that learner's ownership, rate limits
-  and admin status: it can do anything they can, including delete a path.
+  `/api/v1` it acts as its owner, with that learner's ownership and rate
+  limits but **learner powers only**: even an admin's key can't reach admin
+  routes, pick models or skip rate limits (`authz.is_admin` is false for any
+  key, directly or through `/mcp`). It can still delete a path.
   Product events from it carry `client=api` (`mcp` through `/mcp`). The `mcp`
   flag is the kill switch here too: with it off, a direct call is `401`.
 - **A connection token works only through `/mcp`**, the scope the learner

@@ -199,6 +199,8 @@ async def resolve_api_key_user(
     if user is None:
         logger.info("bearer_auth_rejected", reason="unknown or revoked api key")
         raise _invalid_token()
+    # Learner powers only (authz.is_admin), on this request's instance alone.
+    user.acting_by_api_key = True
     _bind_user_to_request(
         request, user, auth_method="api_key", client="api" if direct else "mcp"
     )
