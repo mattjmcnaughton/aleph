@@ -1,3 +1,10 @@
+# [1.64.0](https://github.com/mattjmcnaughton/aleph/compare/v1.63.1...v1.64.0) (2026-11-28)
+
+
+### Features
+
+* **api:** let API keys call the API directly ([6dff68d](https://github.com/mattjmcnaughton/aleph/commit/6dff68de359de95f2dcda0e6cfb305b981ac578c))
+
 ## [1.63.1](https://github.com/mattjmcnaughton/aleph/compare/v1.63.0...v1.63.1) (2026-11-28)
 
 
