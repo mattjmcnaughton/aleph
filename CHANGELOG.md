@@ -1,3 +1,10 @@
+# [1.68.0](https://github.com/mattjmcnaughton/aleph/compare/v1.67.0...v1.68.0) (2026-11-28)
+
+
+### Features
+
+* **auth:** request access instead of open sign-up ([e1691af](https://github.com/mattjmcnaughton/aleph/commit/e1691af3a558f0ef0ac38f618b651e209c86d727))
+
 # [1.67.0](https://github.com/mattjmcnaughton/aleph/compare/v1.66.1...v1.67.0) (2026-11-28)
 
 
