@@ -13,6 +13,8 @@ export const API_V1_BASE = "/api/v1";
 
 /** Unversioned OIDC endpoints (habagou auth flow, TDD §6/§7). */
 export const AUTH_LOGIN_PATH = "/auth/login";
+/** Sign in, opening the provider on its sign-up screen (Auth0's `screen_hint`). */
+export const AUTH_SIGNUP_PATH = "/auth/login?signup=1";
 export const AUTH_LOGOUT_PATH = "/auth/logout";
 
 // --- Error handling ---------------------------------------------------------

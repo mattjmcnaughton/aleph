@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AlephGlyph } from "../components/aleph-logo";
 import { InstallCard } from "../components/install-card";
+import { Landing } from "../components/landing";
 import {
   type PathStatus,
   type PathStreak,
@@ -32,8 +33,17 @@ import { makePollingRefetchInterval } from "../lib/polling";
 import { type DeletePath, useDeletePath } from "../lib/use-delete-path";
 
 export const Route = createFileRoute("/")({
-  component: Home,
+  component: Root,
 });
+
+// The root is two pages: Home for a learner, the landing page for a visitor
+// without an account (the root `beforeLoad` lets a signed-out visitor stay here
+// and has already resolved the session, so neither flashes before the other).
+// Home's queries all need an account, so it never mounts signed out.
+function Root() {
+  const session = useQuery(sessionQueryOptions);
+  return session.data?.authenticated ? <Home /> : <Landing />;
+}
 
 const pathsListPollConfig = {
   isTerminal: isPathListTerminal,

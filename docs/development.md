@@ -409,3 +409,17 @@ the [deployment runbook](deploy.md#scheduled-machines).
 Live push receipt and scheduled-machine behavior remain unverified here; fake
 Fly CLI proof is excluded by owner decision. Do not treat local model/push fakes
 as provider acceptance.
+
+## Landing page and link previews
+
+Signed out, `/` is the landing page (`components/landing.tsx`); signed in it is
+Home. Its product previews render the app's own components on example data, so
+they follow changes to those surfaces. `index.html` carries the static title,
+description and Open Graph tags that every route is served with, and
+`public/robots.txt` keeps crawlers off `/api`, `/auth`, `/oauth` and `/mcp`.
+Regenerate the 1200×630 link-preview image after changing the headline or the
+mark, with `PW_CHROMIUM_PATH` set as above:
+
+```sh
+node scripts/render_og_image.mjs
+```

@@ -13,7 +13,31 @@
          which is 0 without this. Portrait-first: in landscape the notch overlaps the
          sheets' side gutters, which the app does not lay out for. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>aleph</title>
+    <title>Aleph: learning paths for any topic</title>
+    <!-- Static, because this one document is served for every route and link-preview
+         bots don't run the app: these describe the landing page at /. There is no
+         canonical link, because it would tell search engines that every public
+         profile is a copy of /. og:image must be absolute; the host is the
+         production one (fly.toml's PUBLIC_BASE_URL). -->
+    <meta
+      name="description"
+      content="Name a topic and Aleph writes a learning path that teaches it, one short lesson and Quick check at a time, with a tutor beside it. Start from a link, your notes or an arXiv paper."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aleph" />
+    <meta property="og:title" content="Aleph: learning paths for any topic" />
+    <meta
+      property="og:description"
+      content="Name a topic and Aleph writes a path that teaches it, one lesson at a time."
+    />
+    <meta property="og:image" content="https://aleph.mattjmcnaughton.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The Aleph mark beside the headline: Name a topic. Aleph writes a path that teaches it, one lesson at a time."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>

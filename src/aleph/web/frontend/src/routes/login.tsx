@@ -3,19 +3,11 @@ import { Link, createFileRoute, useRouterState } from "@tanstack/react-router";
 import { AlephGlyph } from "../components/aleph-logo";
 import { PRIMARY_CTA_BASE } from "../components/state-card";
 import { AUTH_LOGIN_PATH } from "../lib/api";
-import { sessionQueryOptions } from "../lib/auth";
+import { formatProviderLabel, sessionQueryOptions } from "../lib/auth";
 
 export const Route = createFileRoute("/login")({
   component: Login,
 });
-
-function formatProviderLabel(provider: string): string {
-  const labels: Record<string, string> = {
-    auth0: "Auth0",
-    keycloak: "Keycloak (dev)",
-  };
-  return labels[provider.toLowerCase()] ?? provider;
-}
 
 // The public sign-in surface. An already-authenticated learner never lands
 // here: the root `beforeLoad` gate (authRedirect) bounces them to the app

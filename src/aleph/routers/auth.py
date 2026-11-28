@@ -46,13 +46,20 @@ OAUTH_PENDING_KEY = "oauth_pending"
 
 
 @router.get("/auth/login")
-async def login(request: Request, copy: str | None = None) -> Response:
+async def login(
+    request: Request, copy: str | None = None, signup: str | None = None
+) -> Response:
     """Start the OIDC flow; ``copy=path:<handle>:<uuid>`` (or ``beat:``) returns
     the visitor to the prefilled form after sign-in.
 
     There is no free-form ``next``. The value is parsed against that grammar and
     stored as ``{kind, handle, id}`` beside Authlib's state; anything else is
     ignored, and a stale intent from an earlier attempt is dropped.
+
+    ``signup=1`` (the landing page's buttons) asks the provider to open on its
+    sign-up screen: Auth0's ``screen_hint=signup``. Other providers ignore the
+    parameter, and either screen ends in the same callback, because the first
+    sign-in provisions the account.
     """
     client = oauth.create_client(settings.oidc_provider)
     if client is None:
@@ -71,7 +78,8 @@ async def login(request: Request, copy: str | None = None) -> Response:
             "id": str(intent.item_id),
         }
     callback_url = str(request.url_for("auth_callback"))
-    return await client.authorize_redirect(request, callback_url)
+    extra = {"screen_hint": "signup"} if signup == "1" else {}
+    return await client.authorize_redirect(request, callback_url, **extra)
 
 
 def _pop_copy_destination(request: Request) -> str | None:

@@ -1,0 +1,7 @@
+# The landing page and public profiles are for everyone; the API, sign-in and
+# the MCP server are not pages.
+User-agent: *
+Disallow: /api/
+Disallow: /auth/
+Disallow: /oauth/
+Disallow: /mcp

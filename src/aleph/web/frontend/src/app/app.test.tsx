@@ -42,9 +42,33 @@ describe("App shell + auth gate", () => {
     expect(screen.queryByText(/flashcards|cards due|review/i)).toBeNull();
   });
 
-  it("[AL-060] redirects an unauthenticated visitor to the login screen", async () => {
+  it("shows a signed-out visitor the landing page at the root", async () => {
     server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(signedOutSession)));
     window.history.pushState({}, "", "/");
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: /Name a topic\./ })).toBeTruthy();
+    expect(window.location.pathname).toBe("/");
+    // One way in, repeated: sign-up through the provider, never Home's chrome.
+    for (const link of screen.getAllByRole("link", { name: "Start your first path" })) {
+      expect(link).toHaveAttribute("href", "/auth/login?signup=1");
+    }
+    expect(screen.getByTestId("public-header")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+
+    // The example lesson answers locally: no Attempt reaches the API.
+    fireEvent.click(screen.getAllByTestId("quick-check-option")[0]);
+    fireEvent.click(screen.getByTestId("quick-check-submit"));
+    expect(await screen.findByTestId("outcome-reveal")).toHaveAttribute(
+      "data-outcome",
+      "incorrect",
+    );
+  });
+
+  it("[AL-060] redirects an unauthenticated visitor off a protected route to sign in", async () => {
+    server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(signedOutSession)));
+    window.history.pushState({}, "", "/new");
 
     render(<App />);
 

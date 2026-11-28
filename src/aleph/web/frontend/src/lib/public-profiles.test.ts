@@ -15,8 +15,8 @@ describe("public route shapes", () => {
     `/@matt/beats/${ID}/briefs/${ID}`,
     "/@learner-42",
   ];
+  // Not "/": signed out, the root is the landing page (`auth.test.ts`).
   const privateShapes = [
-    "/",
     "/new",
     `/paths/${ID}`,
     "/@ma",

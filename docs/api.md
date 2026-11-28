@@ -925,6 +925,14 @@ in the session, never a URL. A successful callback pops it and redirects to
 A malformed `copy` is ignored. The client links this from a Shared path or Beat
 for a signed-out visitor.
 
+### Sign-up
+
+`GET /auth/login?signup=1` starts the same flow with `screen_hint=signup` on the
+authorization request, so Auth0's Universal Login opens on its Sign up screen.
+Other providers ignore the parameter. Both screens end in the same callback,
+which provisions the account on its first sign-in. The landing page's buttons
+link here.
+
 ### Caching
 
 Every `/api/*` and `/auth/*` response defaults to `Cache-Control: no-store`

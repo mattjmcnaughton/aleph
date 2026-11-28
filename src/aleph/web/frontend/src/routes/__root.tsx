@@ -10,7 +10,7 @@ import type { RouterContext } from "../app/app";
 import { AppHeader } from "../components/app-header";
 import { PublicHeader, useSignedIn } from "../components/public-profile";
 import { PushLifecycle } from "../components/push-lifecycle";
-import { LOGIN_PATH, authRedirect, sessionQueryOptions } from "../lib/auth";
+import { LOGIN_PATH, ROOT_PATH, authRedirect, sessionQueryOptions } from "../lib/auth";
 import { clearFlow, readFlow } from "../lib/flow";
 import { useRepinAfterKeyboard } from "../lib/keyboard";
 import { isPublicPathname } from "../lib/public-profiles";
@@ -41,9 +41,10 @@ function RootLayout() {
   // A Public profile page (Public profiles TDD §6): signed out it gets the
   // public header (brand + Sign in), signed in the visitor's own header. Push
   // never starts here: a visitor reading someone else's page is not asking
-  // for notifications.
-  const publicPage = isPublicPathname(pathname);
+  // for notifications. The root, signed out, is the landing page: the same
+  // public header, and no push for a visitor without an account.
   const signedIn = useSignedIn();
+  const publicPage = isPublicPathname(pathname) || (pathname === ROOT_PATH && !signedIn);
 
   // Leaving is ending (flow TDD D5): a flow that silently survived a trip to
   // home would resume itself hours later. This is what makes *Home* in the

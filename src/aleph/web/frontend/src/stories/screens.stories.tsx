@@ -83,7 +83,32 @@ export const HomeFirstRun: Story = {
   },
 };
 
-// --- Sign-in & creation ---------------------------------------------------------
+// --- Landing, sign-in & creation --------------------------------------------------
+
+export const Landing: Story = {
+  name: "Landing — signed out at /",
+  args: { url: "/" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(signedOutWorldSession));
+  },
+};
+
+export const LandingQuickCheckAnswered: Story = {
+  name: "Landing — example Quick check answered",
+  args: { url: "/" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(signedOutWorldSession));
+  },
+  play: async ({ canvasElement }) => {
+    const lesson = within(await within(canvasElement).findByTestId("landing-example-lesson"));
+    await userEvent.click(lesson.getAllByTestId("quick-check-option")[1]);
+    await userEvent.click(lesson.getByTestId("quick-check-submit"));
+    await expect(await lesson.findByTestId("outcome-reveal")).toHaveAttribute(
+      "data-outcome",
+      "correct",
+    );
+  },
+};
 
 export const Login: Story = {
   args: { url: "/login" },

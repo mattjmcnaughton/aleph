@@ -3,15 +3,24 @@ import { expect, test } from "@playwright/test";
 // AL-003 e2e harness skeleton. One @smoke spec proving the Playwright harness is
 // wired end to end: the browser (at the §12 phone viewport, 390x844) boots the
 // stub backend + dev frontend, the SPA's session gate reaches the real API, and
-// the sign-in surface renders. AL-090 adds the W1-W8 user-journey specs beside
+// the signed-out surfaces (the landing page and sign-in) render. AL-090 adds the W1-W8 user-journey specs beside
 // this file (tagged @w1..@w8) against the same harness + stub model.
 
-test("@smoke renders the sign-in surface for an anonymous visitor", async ({ page }) => {
+test("@smoke shows an anonymous visitor the landing page, with sign-up as the way in", async ({
+  page,
+}) => {
   // The root `beforeLoad` gate resolves the (anonymous) session against the real
-  // API and redirects an unauthenticated visitor to /login.
+  // API and lets a signed-out visitor stay on the root: the landing page.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: /Name a topic\./ })).toBeVisible();
 
+  const signUp = page.getByRole("link", { name: "Start your first path" }).first();
+  await expect(signUp).toHaveAttribute("href", "/auth/login?signup=1");
+
+  // The header's Sign in is the way back for an existing account.
+  await page.getByTestId("public-header").getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in to Aleph" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Continue with/ })).toBeVisible();
 });

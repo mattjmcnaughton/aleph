@@ -24,8 +24,15 @@ const signedOut: AuthSession = {
 
 describe("authRedirect", () => {
   it("redirects an unauthenticated learner off a protected route to /login", () => {
-    expect(authRedirect(signedOut, "/")).toEqual({ to: LOGIN_PATH });
+    expect(authRedirect(signedOut, "/new")).toEqual({ to: LOGIN_PATH });
     expect(authRedirect(undefined, "/paths")).toEqual({ to: LOGIN_PATH });
+  });
+
+  it("lets an unauthenticated visitor stay on the root, the landing page", () => {
+    expect(authRedirect(signedOut, "/")).toBeNull();
+    expect(authRedirect(undefined, "/")).toBeNull();
+    // Only the root itself: a lookalike is still a protected route.
+    expect(authRedirect(signedOut, "/learning")).toEqual({ to: LOGIN_PATH });
   });
 
   it("lets an unauthenticated learner stay on the login screen", () => {

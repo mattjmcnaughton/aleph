@@ -163,3 +163,18 @@ async def test_code_flow_drops_unverified_email(
     assert user is not None
     # Keycloak reports email_verified:false, so the email is dropped (TDD §7).
     assert user.email is None
+
+
+@pytest.mark.anyio
+async def test_signup_asks_the_provider_for_its_sign_up_screen(
+    app_client: AsyncClient,
+) -> None:
+    """The landing page's ``?signup=1`` becomes Auth0's ``screen_hint=signup``."""
+    signup = await app_client.get("/auth/login?signup=1", follow_redirects=False)
+    login = await app_client.get("/auth/login", follow_redirects=False)
+
+    assert signup.status_code == 302
+    signup_query = httpx.URL(signup.headers["location"]).params
+    assert signup_query["screen_hint"] == "signup"
+    assert signup_query["redirect_uri"] == f"{APP_BASE_URL}/auth/callback"
+    assert "screen_hint" not in httpx.URL(login.headers["location"]).params

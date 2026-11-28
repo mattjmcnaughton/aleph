@@ -199,6 +199,7 @@ Built and on for every learner; nothing is public until a learner turns their pr
 | --- | --- |
 | **Nocturne** | Aleph's visual system — dark, teal, mobile-first — established in the mocks. New surfaces extend it. |
 | **Mobile-first** | Every surface is designed for a phone first, desktop second. |
+| **Landing page** | What a visitor without an account sees at `/`: what Aleph does, shown with the app's own components on example data, and one way in, sign-up. Signed in, `/` is Home. Every other protected route still sends a signed-out visitor to sign in. |
 | **Home Screen app** | The existing web app added to an iPhone Home Screen, opening full-screen without browser controls. A presentation of the same client, not a separate native client. |
 | **Sidebar** | The desktop-only left column (≥1024px) holding the Switcher and, on a lesson, the current path's condensed lesson list (the **path rail**). Absent on a phone, and never called "the rail" — that word is the tutor's surface. |
 

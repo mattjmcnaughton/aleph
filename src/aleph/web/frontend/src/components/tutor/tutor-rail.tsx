@@ -308,7 +308,7 @@ function RailHeader({ tutor }: { tutor: TutorRailState }) {
  * testid differs — `tutor-rail-message` is a message the conversation *has*, and
  * an echo is not one until the turn settles.
  */
-function LearnerBubble({ testid, content }: { testid: string; content: string }) {
+export function LearnerBubble({ testid, content }: { testid: string; content: string }) {
   return (
     <div data-testid={testid} data-role="learner" className="flex justify-end">
       <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-elevated px-4 py-2.5 text-base leading-7 text-porcelain">
