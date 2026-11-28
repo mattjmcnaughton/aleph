@@ -460,6 +460,22 @@ def _validate_grounding(outline: PathOutline, material: OutlineMaterial | None) 
                 "In Teach this mode every lesson must name the Material sections "
                 f"it teaches from; these name none: {ungrounded}."
             )
+    # An AI summary is a map, not a source (either mode): with source Material
+    # present, a lesson grounded only in summary sections is grounded in
+    # nothing. A summary-only path keeps its summary ids as the lesson's scope.
+    if material is not None and material.has_summary and material.source_ids:
+        summary_only = [
+            lesson.title
+            for lesson in lessons
+            if lesson.material_sections
+            and not set(lesson.material_sections) & material.source_ids
+        ]
+        if summary_only:
+            raise ModelRetry(
+                "An AI summary is a map of what to cover, not a source: each "
+                "lesson must also name a source section (one not marked "
+                f"summary); these name only summary sections: {summary_only}."
+            )
     named = [lesson for lesson in lessons if lesson.concepts or lesson.prerequisite]
     if material is None or not material.papers:
         if named:

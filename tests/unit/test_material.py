@@ -14,6 +14,7 @@ from aleph.agents._material import (
     MaterialPassage,
     MaterialSectionDigest,
     OutlineMaterial,
+    material_lesson_block,
 )
 from aleph.agents.lesson import LessonDeps, build_lesson_prompt
 from aleph.agents.outline import (
@@ -37,10 +38,13 @@ from aleph.domains.material import (
     split_sections,
     teach_size,
 )
+from aleph.repositories.materials import SectionRow
 from aleph.services.material import (
     ExaMaterialReader,
     MaterialItem,
     MaterialUnreadableError,
+    lesson_material,
+    outline_material,
     read_snapshot,
 )
 from aleph.services.retrieval import RetrievalUnavailableError
@@ -341,3 +345,101 @@ async def test_exa_reader_maps_a_url_error_to_unreadable_and_http_error_to_outag
 
     with pytest.raises(RetrievalUnavailableError):
         await _exa(outage).read("https://x.example", crawl=False)
+
+
+# --- AI summary is a map, not a source ---------------------------------------
+
+
+def _with_summary(mode: str, summary_ids: tuple[int, ...], source_ids=(1, 2)):  # noqa: ANN001, ANN202
+    return OutlineMaterial(
+        mode=mode,  # ty: ignore[invalid-argument-type]
+        sections=tuple(
+            MaterialSectionDigest(i, "Doc", f"S{i}", 10, "text") for i in source_ids
+        )
+        + tuple(
+            MaterialSectionDigest(i, "Summary", f"M{i}", 10, "map", summary=True)
+            for i in summary_ids
+        ),
+        target_lessons=2,
+        target_units=1,
+    )
+
+
+@pytest.mark.parametrize("mode", ["teach", "start"])
+def test_a_lesson_grounded_only_in_the_summary_is_rejected_beside_a_source(
+    mode: str,
+) -> None:
+    material = _with_summary(mode, (3,))
+    with pytest.raises(ModelRetry, match=r"only summary sections: \['L1'\]"):
+        validate_outline(OutlineCaps(), _outline([1, 3], [3]), material)
+    outline = _outline([1, 3], [2])
+    assert validate_outline(OutlineCaps(), outline, material) is outline
+
+
+def test_a_summary_only_path_grounds_lessons_in_its_summary() -> None:
+    # Option (a): no source to ground in, so the summary's sections are the scope.
+    material = _with_summary("teach", (1, 2), source_ids=())
+    outline = _outline([1], [2])
+    assert validate_outline(OutlineCaps(), outline, material) is outline
+
+
+def _row(position: int, kind: str, text: str) -> SectionRow:
+    return SectionRow(
+        position=position,
+        material_title=kind,
+        title=f"S{position}",
+        text=text,
+        material_kind=kind,
+        material_position=position,
+    )
+
+
+def test_summary_sections_are_marked_in_the_outline_digest() -> None:
+    material = outline_material(
+        "teach", [_row(1, "article", "SOURCE"), _row(2, "ai_summary", "MAP")]
+    )
+    prompt = build_outline_prompt("Delivery", material=material)
+    digest = json.loads(prompt.split("<material>\n", 1)[1].split("\n</material>")[0])
+    assert [entry.get("summary", False) for entry in digest] == [False, True]
+    assert "never as a source of facts" in prompt
+    # Without a summary the prompt carries no summary rule at all.
+    plain = build_outline_prompt(
+        "Delivery", material=outline_material("teach", [_row(1, "article", "S")])
+    )
+    assert "summary" not in plain.split("<material>")[0]
+
+
+def test_lesson_teaches_from_the_source_and_reads_the_summary_as_scope() -> None:
+    block = material_lesson_block(
+        lesson_material(
+            "teach",
+            [_row(1, "article", "SOURCE-TEXT"), _row(2, "ai_summary", "MAP-TEXT")],
+        )
+    )
+    material_part = block.split("<material>", 1)[1].split("</material>", 1)[0]
+    map_part = block.split("<summary_map>", 1)[1].split("</summary_map>", 1)[0]
+    assert "SOURCE-TEXT" in material_part and "MAP-TEXT" not in material_part
+    assert "MAP-TEXT" in map_part
+    assert "against the Material above" in block
+
+
+def test_summary_only_lesson_is_told_there_is_no_source_text() -> None:
+    block = material_lesson_block(
+        lesson_material("teach", [_row(1, "ai_summary", "MAP-TEXT")])
+    )
+    assert "<material>" not in block
+    assert "there is no source text" in block
+    assert "MAP-TEXT" in block
+
+
+@pytest.mark.anyio
+async def test_stub_grounds_lessons_in_the_source_beside_a_summary() -> None:
+    material = _with_summary("teach", (3,))
+    run = await build_outline_agent().run(
+        build_outline_prompt("Rust", material=material),
+        deps=OutlineDeps(level="beginner", material=material),
+        model=build_stub_model(),
+    )
+    assert isinstance(run.output, PathOutline)
+    lessons = [lesson for unit in run.output.units for lesson in unit.lessons]
+    assert [lesson.material_sections for lesson in lessons] == [[1, 3], [2, 3]]

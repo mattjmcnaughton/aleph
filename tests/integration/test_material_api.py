@@ -8,6 +8,7 @@ carries exactly its mapped sections, and a failed read creates no path.
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import TYPE_CHECKING
 
@@ -131,14 +132,29 @@ async def test_teach_this_path_stores_its_snapshot_and_grounds_each_lesson(
     assert all(lesson.material_sections for lesson in lessons)
     assert all(set(lesson.material_sections or []) <= owned for lesson in lessons)
 
-    # The first lesson's prompt carries its mapped section, not the others.
-    first, other = lessons[0], sections[-1]
+    # The AI summary is a map, not a source: every lesson also names a docs
+    # section, and the summary reaches the prompt as <summary_map>, not as
+    # Material to teach from.
+    summary = sections[-1]
+    sources = {s.position for s in sections[:-1]}
+    assert all(set(lesson.material_sections or []) & sources for lesson in lessons)
+
+    # The first lesson's prompt carries its mapped sections, not the others.
+    first = lessons[0]
     by_position = {s.position: s for s in sections}
     mapped = by_position[(first.material_sections or [0])[0]]
+    other = next(
+        s for s in sections[:-1] if s.position not in (first.material_sections or [])
+    )
     lesson_prompt = next(p for p in prompts if "position_in_path=1" in p)
-    assert mapped.text[:60] in lesson_prompt
-    assert other.position not in (first.material_sections or [])
-    assert other.text[:60] not in lesson_prompt
+    material_part = lesson_prompt.split("<material>", 1)[1].split("</material>")[0]
+    assert mapped.text[:60] in material_part
+    # Stub sections share their wording, so compare by section title.
+    assert f'"section": {json.dumps(mapped.title)}' in material_part
+    assert f'"section": {json.dumps(other.title)}' not in lesson_prompt
+    assert summary.position in (first.material_sections or [])
+    assert summary.text[:30] not in material_part
+    assert summary.text[:30] in lesson_prompt.split("<summary_map>", 1)[1]
 
 
 @pytest.mark.anyio

@@ -29,6 +29,14 @@
   its mapped sections, up to 32,000 characters. Both ride a delimited
   `<material>` block, neutralized against its own tags, as untrusted data
   (`agents/_material.py`).
+- **D5a. An AI summary is a map, not a source** (owner decision, 2026-11-28).
+  Summary sections are marked `"summary": true` in the outline digest and told
+  to shape coverage and order only. With source Material on the path, a lesson
+  naming only summary sections is rejected (`ModelRetry`, either mode). A
+  lesson's summary sections ride a separate `<summary_map>` block whose claims
+  the lesson checks against its source. A path whose only Material is a summary
+  grounds lessons in the summary's scope and teaches from model knowledge plus
+  any web evidence.
 - **D6. Sizing.** Teach this replaces the usual sizing paragraph with a target of
   about one lesson per 6,000 characters (2–30), about five per unit
   (`domains.material.teach_size`). The hard caps in `OutlineCaps` are unchanged.

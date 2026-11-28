@@ -513,14 +513,20 @@ def _without_material(text: str) -> str:
 def _build_material_outline(
     topic: str, sections: list[dict[str, object]]
 ) -> PathOutline:
+    # Summary sections are a map, not a source: with source sections present
+    # the stub teaches those and names the summary's first section alongside.
+    sources = [s for s in sections if not s.get("summary")]
+    summary_ids = [int(s["id"]) for s in sections if s.get("summary")]  # ty: ignore[invalid-argument-type]
+    taught = sources or sections
+    extra = summary_ids[:1] if sources else []
     units: dict[str, list[LessonOutline]] = {}
-    for n, section in enumerate(sections[:_STUB_MATERIAL_MAX_LESSONS], start=1):
+    for n, section in enumerate(taught[:_STUB_MATERIAL_MAX_LESSONS], start=1):
         material = str(section.get("material") or "Material")[:80]
         title = str(section.get("section") or f"Section {n}")[:80]
         units.setdefault(material, []).append(
             LessonOutline(
                 title=f"{title} ({n})",
-                material_sections=[int(section["id"])],  # ty: ignore[invalid-argument-type]
+                material_sections=[int(section["id"]), *extra],  # ty: ignore[invalid-argument-type]
             )
         )
     return PathOutline(

@@ -345,6 +345,7 @@ def outline_material(mode: str, sections: Sequence[SectionRow]) -> OutlineMateri
                 title=section.title,
                 chars=len(section.text),
                 text=section.text if whole else section.text[:OUTLINE_EXCERPT_CHARS],
+                summary=section.material_kind == MaterialKind.AI_SUMMARY,
             )
             for section in sections
         ),
@@ -362,7 +363,10 @@ def lesson_material(mode: str, sections: Sequence[SectionRow]) -> LessonMaterial
             break
         passages.append(
             MaterialPassage(
-                section.material_title, section.title, section.text[:budget]
+                section.material_title,
+                section.title,
+                section.text[:budget],
+                summary=section.material_kind == MaterialKind.AI_SUMMARY,
             )
         )
         budget -= len(section.text)
