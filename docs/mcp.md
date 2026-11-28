@@ -35,11 +35,15 @@ provider's token is never passed through to `/api/v1` (MCP authorization spec,
   digest is stored, the secret is shown once at creation, there is no expiry,
   and revoking stamps `revoked_at` and keeps the row, so revoked keys stay
   listed. A revoked key is `401` on its next request.
-- **A token only works through `/mcp`.** Each tool forwards to an `/api/v1`
-  route in-process, and the API accepts a key only on those forwarded calls.
-  Sent straight to `/api/v1`, a key is `401`. A leaked token can therefore do
-  what the tools do and nothing else: it can't delete a path, use admin routes
-  or manage keys.
+- **A hand-made key also calls the API directly**, as in accanto. Sent to
+  `/api/v1` it acts as its owner, with that learner's ownership, rate limits
+  and admin status: it can do anything they can, including delete a path.
+  Product events from it carry `client=api` (`mcp` through `/mcp`). The `mcp`
+  flag is the kill switch here too: with it off, a direct call is `401`.
+- **A connection token works only through `/mcp`**, the scope the learner
+  approved. Each tool forwards to an `/api/v1` route in-process, and the API
+  accepts a connection token only on those forwarded calls; sent straight to
+  `/api/v1` it's `401`.
 - **Key management is browser-session only.** `/api/v1/api-keys` and
   `/api/v1/oauth/consent` refuse any `Authorization` header with `403`
   (`details.reason: browser_session_required`), so no key, script or agent can

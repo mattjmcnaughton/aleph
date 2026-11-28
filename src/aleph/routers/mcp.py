@@ -388,7 +388,7 @@ async def _call_tool(
     try:
         if missing:
             raise ToolError(f"missing arguments: {', '.join(missing)}")
-        # Lets the forwarded /api/v1 calls accept an API key (and only these).
+        # Lets the forwarded /api/v1 calls accept a connection token too.
         reset = api_keys.forwarding.set(True)
         try:
             return await _forward(request, tool, arguments)

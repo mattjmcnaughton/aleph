@@ -154,11 +154,11 @@ async def _resolve_bearer_user(
     token: str,
 ) -> User:
     if api_keys.is_api_key(token):
-        # Accepted only on a call the MCP server forwards (services/api_keys).
-        if not api_keys.forwarding.get():
-            logger.info("bearer_auth_rejected", reason="api key outside /mcp")
-            raise _invalid_token()
-        return await resolve_api_key_user(request, session, token)
+        # Any live key on a call /mcp forwards; only a hand-made key directly
+        # (services/api_keys).
+        return await resolve_api_key_user(
+            request, session, token, direct=not api_keys.forwarding.get()
+        )
     if authenticator is None:
         logger.info("bearer_auth_rejected", reason="bearer auth not configured")
         raise _invalid_token()
@@ -188,14 +188,20 @@ async def _resolve_bearer_user(
 
 
 async def resolve_api_key_user(
-    request: Request, session: AsyncSession, token: str
+    request: Request, session: AsyncSession, token: str, *, direct: bool = False
 ) -> User:
-    """The account an API key belongs to, else ``401`` (a revoked key too)."""
-    user = await api_keys.authenticate(session, token)
+    """The account an API key belongs to, else ``401`` (a revoked key too).
+
+    ``direct`` marks a request straight to ``/api/v1``, attributed to client
+    ``api`` rather than ``mcp`` (see ``api_keys.authenticate``).
+    """
+    user = await api_keys.authenticate(session, token, direct=direct)
     if user is None:
         logger.info("bearer_auth_rejected", reason="unknown or revoked api key")
         raise _invalid_token()
-    _bind_user_to_request(request, user, auth_method="api_key", client="mcp")
+    _bind_user_to_request(
+        request, user, auth_method="api_key", client="api" if direct else "mcp"
+    )
     await observe(session, user, request.headers.get("X-Aleph-Time-Zone"))
     return user
 

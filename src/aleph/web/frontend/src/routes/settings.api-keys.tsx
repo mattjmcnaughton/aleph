@@ -112,6 +112,11 @@ function ApiKeys() {
       ) : null}
 
       <SectionHeader kicker="New key" spacing="mt-9" />
+      <p data-testid="api-key-scope" className="mt-3 text-sm leading-6 text-mist">
+        For apps that can't connect above, and for your own scripts. A key can also call the Aleph
+        API directly and do anything you can, including deleting paths, so keep it secret. It can't
+        create or revoke keys.
+      </p>
       <form
         className="mt-3"
         onSubmit={(event) => {

@@ -231,7 +231,8 @@ async def test_a_client_discovers_signs_in_and_drives_mcp_with_the_token(
         direct = await agent.get(
             "/api/v1/paths", headers={"Authorization": f"Bearer {body['access_token']}"}
         )
-    assert direct.status_code == 401  # like any API key: only through /mcp
+    # A connection is scoped to /mcp; only a hand-made key calls the API directly.
+    assert direct.status_code == 401
     # Listed as a connected app, not among hand-made keys.
     assert listed["keys"] == []
     [connection] = listed["connections"]

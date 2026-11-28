@@ -85,13 +85,14 @@ Both bodies include `commit`, the Git SHA the running image was built from
 ## Authentication
 
 Every `/api/v1` route that this document calls "session-cookie protected"
-accepts **either** of two credentials, and both resolve to the same local
+accepts **any** of these credentials, and each resolves to the same local
 account — so ownership, derived admin (`ADMIN_EMAIL_DOMAINS`), feature flags,
 the model picker and rate limits behave identically:
 
 | Client | Credential | Obtained by |
 | ------ | ---------- | ----------- |
 | Web SPA | First-party signed `session` cookie (HttpOnly, SameSite=Lax) | The server-side OIDC code flow: `GET /auth/login` → provider → `GET /auth/callback`. `POST /auth/logout` clears it. |
+| Scripts | `Authorization: Bearer <API key>` | **Settings → API keys** in the web client. Acts as its owner on every route except key management (`/api/v1/api-keys`, OAuth consent: `403 browser_session_required`). `401` when revoked or while the owner's `mcp` flag is off. OAuth connection tokens are not accepted here, only at `/mcp` ([mcp.md](mcp.md)). |
 | Native app (iOS) | `Authorization: Bearer <access token>` | The app itself, as a **public** OIDC client running Authorization Code + PKCE (`S256`) against the same provider (`OIDC_ISSUER`), requesting scopes `openid profile email` and the API audience. |
 
 **Bearer tokens** (`aleph/bearer.py`) are JWT access tokens, validated on every
@@ -1003,8 +1004,9 @@ cookie, no OIDC token): an **API key** from Settings, or the access token of a
 `mcp` feature flag (on for every learner by default, `404` when off). API keys and
 connections are listed at `GET /api/v1/api-keys` (`{keys, connections}`),
 created at `POST /api/v1/api-keys` and revoked or disconnected at
-`DELETE /api/v1/api-keys/{id}`, from a browser session only, and work only
-through `/mcp`. Aleph is the OAuth authorization server:
+`DELETE /api/v1/api-keys/{id}`, from a browser session only. A connection
+token works only through `/mcp`; a hand-made API key also authenticates
+`/api/v1` directly (see Authentication). Aleph is the OAuth authorization server:
 `/.well-known/oauth-protected-resource` (also at `…/mcp`),
 `/.well-known/oauth-authorization-server`, `GET /oauth/authorize`,
 `POST /oauth/token`, and the consent routes `GET`/`POST /api/v1/oauth/consent`

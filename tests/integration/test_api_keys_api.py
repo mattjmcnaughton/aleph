@@ -125,12 +125,13 @@ async def test_a_new_key_is_shown_once_and_stored_only_as_a_digest(
 
 
 @pytest.mark.anyio
-async def test_a_key_drives_mcp_tools_but_not_the_api_directly(
+async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_management(
     app: FastAPI, mcp_on: None, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
         key = (await _create(client))["key"]
+        bearer = {"Authorization": f"Bearer {key}"}
 
         created = await _mcp(
             app,
@@ -140,21 +141,33 @@ async def test_a_key_drives_mcp_tools_but_not_the_api_directly(
             arguments={"topic": "Rust ownership", "level": "new_to_it"},
         )
         await spawn.drain()
-        listed = await _mcp(app, key, "tools/call", name="list_paths", arguments={})
-        async with _client(app) as direct:
-            api = await direct.get(
-                "/api/v1/paths", headers={"Authorization": f"Bearer {key}"}
+        async with _client(app) as script:  # no cookies: only the key
+            direct_create = await script.post(
+                "/api/v1/paths",
+                json={"topic": "Bayesian statistics", "level": "some_experience"},
+                headers=bearer,
             )
-            keys = await direct.get(KEYS, headers={"Authorization": f"Bearer {key}"})
-        # The learner's own web session sees the path the MCP client made.
+            await spawn.drain()
+            direct_list = await script.get("/api/v1/paths", headers=bearer)
+            keys = await script.get(KEYS, headers=bearer)
+            mint = await script.post(KEYS, json={"name": "x"}, headers=bearer)
+        # The learner's own web session sees both paths.
         web = (await client.get("/api/v1/paths")).json()["paths"]
 
-    path_id = created.json()["result"]["structuredContent"]["id"]
-    [row] = listed.json()["result"]["structuredContent"]["paths"]
-    assert row["id"] == path_id
-    assert [path["id"] for path in web] == [path_id]
-    assert api.status_code == 401
-    assert keys.status_code == 403
+        monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
+        async with _client(app) as script:
+            killed = await script.get("/api/v1/paths", headers=bearer)
+
+    mcp_id = created.json()["result"]["structuredContent"]["id"]
+    assert direct_create.status_code == 202, direct_create.text
+    direct_id = direct_create.json()["id"]
+    assert direct_list.status_code == 200
+    assert {p["id"] for p in direct_list.json()["paths"]} == {mcp_id, direct_id}
+    assert {p["id"] for p in web} == {mcp_id, direct_id}
+    # Key management stays browser-session only, for every key.
+    assert (keys.status_code, mint.status_code) == (403, 403)
+    # The ``mcp`` flag is the kill switch for direct use as well.
+    assert killed.status_code == 401
 
 
 @pytest.mark.anyio

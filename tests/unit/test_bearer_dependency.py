@@ -64,7 +64,8 @@ COOKIE_USER = User(id=uuid.uuid4(), username="cookie", display_name="Cookie")
 
 
 class FakeSession:
-    """Just enough of ``AsyncSession`` for the cookie path: ``get`` by PK."""
+    """Just enough of ``AsyncSession``: ``get`` by PK for the cookie path, and
+    an API key lookup that finds nothing."""
 
     def __init__(self, *users: User) -> None:
         self.users = {user.id: user for user in users}
@@ -73,6 +74,10 @@ class FakeSession:
     async def get(self, _model: type, user_id: uuid.UUID) -> User | None:
         self.calls.append("get")
         return self.users.get(user_id)
+
+    async def scalar(self, _statement: object) -> None:
+        """An API key lookup: no stored key matches."""
+        return None
 
     async def commit(self) -> None:
         pass
@@ -144,8 +149,9 @@ async def test_invalid_bearer_never_falls_back_to_a_valid_cookie(token: str) -> 
 
     assert raised.value.status_code == 401
     assert raised.value.headers == {"WWW-Authenticate": 'Bearer error="invalid_token"'}
-    # Neither the cookie nor the database was consulted, and the session was
-    # left exactly as it was (nothing cookie-specific happens for bearer).
+    # The cookie's account was never loaded (a dot-free token is looked up as an
+    # API key and matches none), and the session was left exactly as it was
+    # (nothing cookie-specific happens for bearer).
     assert db.calls == []
     assert session == cookie_session()
     assert events.request_client.get() is None
