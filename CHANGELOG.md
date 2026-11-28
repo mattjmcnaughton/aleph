@@ -1,3 +1,11 @@
+## [1.66.1](https://github.com/mattjmcnaughton/aleph/compare/v1.66.0...v1.66.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **api:** API keys act with learner powers only ([56d3788](https://github.com/mattjmcnaughton/aleph/commit/56d3788811bc7678b9782bb2396f1c0018b3f2e6))
+* **material:** treat an AI summary as a map of what to learn, not a source ([a72a8d9](https://github.com/mattjmcnaughton/aleph/commit/a72a8d9bd01faa83fc21e8c73ec6bd37bdf5ce40))
+
 # [1.66.0](https://github.com/mattjmcnaughton/aleph/compare/v1.65.0...v1.66.0) (2026-11-28)
 
 
