@@ -1,3 +1,10 @@
+## [1.63.1](https://github.com/mattjmcnaughton/aleph/compare/v1.63.0...v1.63.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **web:** give the path title and teaching style card distinct keys ([179ba17](https://github.com/mattjmcnaughton/aleph/commit/179ba177f4fbc3b72653febaf2677f28650c5035))
+
 # [1.63.0](https://github.com/mattjmcnaughton/aleph/compare/v1.62.0...v1.63.0) (2026-11-28)
 
 
