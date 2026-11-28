@@ -123,7 +123,7 @@ class FeatureFlag(StrEnum):
     # public read. Resolved for the **profile owner**, so turning it off makes
     # every profile 404 with no change to any learner's data.
     PUBLIC_PROFILES = "public_profiles"
-    # The content MCP server (docs/mcp.md): ``/mcp`` 404s when off. Ships dark.
+    # The content MCP server (docs/mcp.md): ``/mcp`` 404s when off. Launched.
     MCP = "mcp"
     # Linked Material (docs/prds/linked-material.md): building a path from
     # links or pasted text. Dark: off, on for admins.
@@ -167,8 +167,10 @@ FLAG_DEFAULTS: dict[FeatureFlag, bool] = {
     # learner opts in. FEATURE_FLAG_DEFAULTS=public_profiles:off is the kill
     # switch, closing every public read and owner route.
     FeatureFlag.PUBLIC_PROFILES: True,
-    # Off: dark until launched; admins dogfood it via ADMIN_DEFAULT_FLAGS.
-    FeatureFlag.MCP: False,
+    # On: the content MCP server, its API keys, OAuth connections and the
+    # consent page are launched for every learner (docs/mcp.md).
+    # FEATURE_FLAG_DEFAULTS=mcp:off is the kill switch, for learners and admins.
+    FeatureFlag.MCP: True,
     # On: Linked Material is launched for every learner, papers included
     # (docs/prds/papers-material.md): article and docs links, arXiv papers,
     # pasted text and AI summaries. FEATURE_FLAG_DEFAULTS=material:off is the

@@ -992,7 +992,7 @@ operator actions, not learner behaviour, and PRD §5.7's event set is unchanged.
 to the `/api/v1` routes above. It accepts only Aleph's own bearer tokens (no
 cookie, no OIDC token): an **API key** from Settings, or the access token of a
 **connection** an MCP client made through Aleph's OAuth flow. It's gated by the
-`mcp` feature flag (off by default, on for admins, `404` when off). API keys and
+`mcp` feature flag (on for every learner by default, `404` when off). API keys and
 connections are listed at `GET /api/v1/api-keys` (`{keys, connections}`),
 created at `POST /api/v1/api-keys` and revoked or disconnected at
 `DELETE /api/v1/api-keys/{id}`, from a browser session only, and work only

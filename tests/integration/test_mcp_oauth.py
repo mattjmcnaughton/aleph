@@ -367,8 +367,9 @@ async def test_an_unlisted_redirect_or_unknown_client_is_never_redirected_to(
 
 @pytest.mark.anyio
 async def test_without_the_mcp_flag_the_learner_is_sent_back_denied(
-    app: FastAPI,
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
     _, challenge = _pkce()
     async with _client(app) as browser:
         await browser.get("/auth/callback")

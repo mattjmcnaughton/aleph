@@ -49,8 +49,9 @@ provider's token is never passed through to `/api/v1` (MCP authorization spec,
   session cookie is never read, so a browser can't drive these writes with
   ambient credentials.
 - **The `mcp` feature flag** gates the server, the key routes, the consent page
-  and the settings page per account. It's off by default and on for admins, and
-  returns `404` when off. A token whose owner loses the flag gets `404` at
+  and the settings page per account. It's on for every learner by default
+  (`FEATURE_FLAG_DEFAULTS=mcp:off` is the kill switch), and returns `404` when
+  off. A token whose owner loses the flag gets `404` at
   `/mcp`; `/oauth/authorize` sends such a learner back to the client with
   `error=access_denied`.
 

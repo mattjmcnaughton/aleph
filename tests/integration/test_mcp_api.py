@@ -155,7 +155,10 @@ async def test_an_identity_provider_token_is_never_accepted(
 
 
 @pytest.mark.anyio
-async def test_the_mcp_flag_off_hides_the_server(app: FastAPI) -> None:
+async def test_the_mcp_flag_off_hides_the_server(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
     _as(app, USERINFO)
     async with _client(app) as client:
         resp = await client.post(

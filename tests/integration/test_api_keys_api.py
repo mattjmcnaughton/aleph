@@ -193,6 +193,7 @@ async def test_key_routes_need_a_browser_session_the_flag_and_same_origin(
     async with _client(app) as client:
         assert (await client.get(KEYS)).status_code == 401
         await _sign_in(client, monkeypatch, OWNER)
+        monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
         assert (await client.get(KEYS)).status_code == 404
 
         monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")

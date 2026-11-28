@@ -236,6 +236,23 @@ async def test_material_is_launched_for_learners_and_killable(
     assert (await service.resolve_for_user(_admin_user()))["material"] is False
 
 
+@pytest.mark.anyio
+async def test_mcp_is_launched_for_learners_and_killable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The MCP server is on for every learner, not only admins, and one
+    settings entry turns it off for both."""
+    monkeypatch.setattr(settings, "feature_flag_defaults", "")
+    service = _service(StubFeatureFlagRepository())
+    assert feature_flags.FLAG_DEFAULTS[feature_flags.FeatureFlag.MCP] is True
+    assert (await service.resolve_for_user(_user()))["mcp"] is True
+    assert (await service.resolve_for_user(_admin_user()))["mcp"] is True
+
+    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
+    assert (await service.resolve_for_user(_user()))["mcp"] is False
+    assert (await service.resolve_for_user(_admin_user()))["mcp"] is False
+
+
 def test_public_profiles_ships_on_with_a_kill_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
