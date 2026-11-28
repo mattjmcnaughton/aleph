@@ -327,7 +327,8 @@ async def test_launched_flags_reach_a_plain_learner(
     production launch. Its real default must reach the session unchanged.
     Public profiles ship on (TDD D9); nothing is public until a learner opts in.
     Material (links, pastes and arXiv papers) is launched for every learner.
-    The content MCP server is launched for every learner.
+    The content MCP server is launched for every learner, and so is asking
+    for a Reasoning on Quick checks (``explain_checks``).
     """
     monkeypatch.undo()
     assert not settings.feature_flag_defaults, "nothing may be configured here"
@@ -343,6 +344,7 @@ async def test_launched_flags_reach_a_plain_learner(
             mcp=True,
             public_profiles=True,
             material=True,
+            explain_checks=True,
         )
 
 

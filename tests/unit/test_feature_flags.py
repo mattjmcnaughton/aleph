@@ -253,6 +253,24 @@ async def test_mcp_is_launched_for_learners_and_killable(
     assert (await service.resolve_for_user(_admin_user()))["mcp"] is False
 
 
+@pytest.mark.anyio
+async def test_explain_checks_is_launched_for_learners_and_killable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reasoning on Quick checks is on for every learner, not only admins,
+    and one settings entry turns it off for both."""
+    monkeypatch.setattr(settings, "feature_flag_defaults", "")
+    service = _service(StubFeatureFlagRepository())
+    flag = feature_flags.FeatureFlag.EXPLAIN_CHECKS
+    assert feature_flags.FLAG_DEFAULTS[flag] is True
+    assert (await service.resolve_for_user(_user()))["explain_checks"] is True
+    assert (await service.resolve_for_user(_admin_user()))["explain_checks"] is True
+
+    monkeypatch.setattr(settings, "feature_flag_defaults", "explain_checks:off")
+    assert (await service.resolve_for_user(_user()))["explain_checks"] is False
+    assert (await service.resolve_for_user(_admin_user()))["explain_checks"] is False
+
+
 def test_public_profiles_ships_on_with_a_kill_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

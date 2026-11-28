@@ -385,6 +385,12 @@ export async function revealedCorrectIndex(page: Page): Promise<number> {
  */
 export async function answerQuickCheck(page: Page, index: number): Promise<Reveal> {
   await page.locator(`label[for="quick-check-option-${index}"]`).click();
+  // With `explain_checks` on, the Quick check asks why before it can be
+  // submitted; the stub grader scores whatever the learner writes.
+  const reasoning = page.getByTestId("quick-check-reasoning");
+  if ((await reasoning.count()) > 0) {
+    await reasoning.fill("Because the passage explains how this works.");
+  }
   await page.getByTestId("quick-check-submit").click();
   return readReveal(page);
 }

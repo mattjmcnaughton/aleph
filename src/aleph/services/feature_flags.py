@@ -130,7 +130,7 @@ class FeatureFlag(StrEnum):
     MATERIAL = "material"
     # Reasoning on Quick checks (CONTEXT.md: *Reasoning*): asking the learner
     # why, model-grading it against the Grading key, and the one follow-up.
-    # Ships dark (off, on for admins) until real gradings have been reviewed.
+    # Launched for every learner.
     EXPLAIN_CHECKS = "explain_checks"
 
 
@@ -176,8 +176,10 @@ FLAG_DEFAULTS: dict[FeatureFlag, bool] = {
     # pasted text and AI summaries. FEATURE_FLAG_DEFAULTS=material:off is the
     # kill switch, for learners and admins alike.
     FeatureFlag.MATERIAL: True,
-    # Off: dark until real gradings are reviewed; admins dogfood it.
-    FeatureFlag.EXPLAIN_CHECKS: False,
+    # On: asking for a Reasoning on Quick checks is launched for every learner.
+    # FEATURE_FLAG_DEFAULTS=explain_checks:off is the kill switch, for learners
+    # and admins alike.
+    FeatureFlag.EXPLAIN_CHECKS: True,
 }
 
 
