@@ -143,6 +143,34 @@ returns the route's body as `structuredContent` and as JSON text.
 | `set_teaching_style` | `PUT /api/v1/paths/{path_id}/teaching-style` | yes; forward-only |
 | `get_about_you` | `GET /api/v1/about-you` | no |
 | `set_about_you` | `PUT /api/v1/about-you` | yes; forward-only |
+| `import_path` | `POST /api/v1/paths/import` | yes; a written path, counts against the daily path limit |
+| `retry_path` | `POST /api/v1/paths/{path_id}/retry` | yes |
+| `generate_lesson` | `POST /api/v1/lessons/{lesson_id}/generate` | yes |
+| `record_attempt` | `POST /api/v1/lessons/{lesson_id}/attempt` | yes; the learner's answer, first wins |
+| `answer_follow_up` | `POST /api/v1/lessons/{lesson_id}/reasoning/follow-up` | yes |
+| `complete_lesson` | `POST /api/v1/lessons/{lesson_id}/complete` | yes |
+| `get_lesson_conversation` | `GET /api/v1/lessons/{lesson_id}/conversation` | no |
+| `get_shaping_conversation` | `GET /api/v1/paths/{path_id}/shaping/conversation` | no |
+| `get_change_history` | `GET /api/v1/paths/{path_id}/changes` | no |
+| `draft_path`, `draft_questions` | `POST /api/v1/path-drafts[/questions]` | no (billed model call, stores nothing) |
+| `get_progress` | `GET /api/v1/progress/summary` | no |
+| `get_learning_summary`, `refresh_learning_summary` | `GET`/`POST /api/v1/learning-summary` | refresh starts a run |
+| `list_beats`, `get_beat`, `get_brief` | `GET /api/v1/beats[/{id}]`, `GET /api/v1/briefs/{id}` | no |
+| `deploy_beat`, `retry_beat` | `POST /api/v1/beats`, `POST /api/v1/beats/{id}/retry` | yes |
+| `start_starting_point`, `answer_starting_point` | `POST /api/v1/starting-points[/{id}/answers]` | yes |
+| `get_notification_preferences`, `set_notification_preferences` | `GET`/`PUT /api/v1/notification-preferences` | set replaces them |
+
+`tz_offset_minutes` is passed as the query parameter the web client sends.
+
+**Not exposed, on purpose:** deleting a path or Beat and clearing a
+conversation (irreversible, and an assistant can be steered by text it reads);
+sharing a path or Beat and the public-profile settings (publishes the learner's
+data); applying a shaping Proposal and undoing a Change (Constitution §2: the
+learner applies a Proposal themselves); the tutor and shaping send routes
+(server-sent streams, and the assistant is already a tutor); Brief read pings
+(telemetry); Devices; and every credential or admin route (API keys, model
+keys, OAuth consent, feature flags). A hand-made API key can still call the
+REST routes for deletion and sharing directly.
 
 The admin model picker overrides are not exposed. `create_path` returns
 `{id}` immediately, and the client polls `get_path` until `status` is
@@ -170,8 +198,15 @@ settings page fills this in with a new key):
   "headers": { "Authorization": "Bearer <api key>" } } } }
 ```
 
-## Not yet
+## Importing a written path
 
-There is no import of fully written paths (passages and Quick checks supplied
-by the caller), no Attempt or completion tools, and no tutor or shaping
-tools.
+`import_path` (`POST /api/v1/paths/import`, `201 {id}`) stores a path an
+assistant or script wrote. Content is untrusted and passes generation's own
+validators: unit and lesson caps, unique lesson titles, the Read passage word
+band, 3-4 distinct options with an in-range `correct_index`, a non-empty
+explanation and a Grading key (2-3 points, 1-3 misconceptions). Interactive
+Visuals aren't accepted, so a ```visual fence is rejected. A failure is `422`
+naming the first broken rule and where (`Unit 2, lesson 1 ('…'): …`), and stores
+nothing. The path is written in one transaction as `ready` with every lesson
+generated, so no model is called for it; options are shuffled as for generated
+checks. It counts against the daily path limit.

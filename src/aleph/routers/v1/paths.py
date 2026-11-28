@@ -42,6 +42,7 @@ from aleph.dependencies import get_current_user, require_same_origin
 from aleph.domains.progression import resume_path
 from aleph.dtos.account import SharedDTO
 from aleph.dtos.material import MaterialDTO
+from aleph.dtos.path_import import ImportPathRequest, ImportPathResponse
 from aleph.dtos.paths import (
     CreatePathRequest,
     CreatePathResponse,
@@ -64,6 +65,7 @@ from aleph.repositories import (
     LessonRepository,
     PathRepository,
 )
+from aleph.services import path_import
 from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.generation import generation_orchestrator
 from aleph.services.material import (
@@ -287,6 +289,32 @@ async def _read_material(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Material can't be read right now. Try again in a few minutes.",
         ) from exc
+
+
+@router.post("/paths/import", status_code=status.HTTP_201_CREATED)
+async def import_path(
+    body: ImportPathRequest, user: CurrentUser, session: Session
+) -> ImportPathResponse:
+    """Store a fully written path (``services/path_import.py``) -> ``201 {id}``.
+
+    The content passes generation's own validators (``422`` naming the first
+    rule broken and where) and counts against the daily path cap like
+    ``POST /paths``. The path is ``ready`` with every lesson generated, so no
+    model is ever called for it.
+    """
+    limiter = build_daily_rate_limiter(session)
+    await limiter.check_path_creation(
+        user_id=user.id, is_admin=is_admin(user, settings)
+    )
+    try:
+        path = await path_import.import_path(
+            session, settings, user_id=user.id, body=body
+        )
+    except path_import.ImportInvalidError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    return ImportPathResponse(id=path.id)
 
 
 @router.get("/paths")

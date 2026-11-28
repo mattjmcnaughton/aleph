@@ -200,6 +200,37 @@ async def test_initialize_negotiates_and_lists_tools(
         "set_teaching_style",
         "get_about_you",
         "set_about_you",
+        "import_path",
+        "retry_path",
+        "generate_lesson",
+        "record_attempt",
+        "answer_follow_up",
+        "complete_lesson",
+        "get_lesson_conversation",
+        "get_shaping_conversation",
+        "get_change_history",
+        "draft_path",
+        "draft_questions",
+        "get_progress",
+        "get_learning_summary",
+        "refresh_learning_summary",
+        "list_beats",
+        "get_beat",
+        "deploy_beat",
+        "retry_beat",
+        "get_brief",
+        "start_starting_point",
+        "answer_starting_point",
+        "get_notification_preferences",
+        "set_notification_preferences",
+    }
+    # Never exposed: irreversible, publishing, Learner-only approvals, credentials.
+    assert not names & {
+        "delete_path",
+        "delete_beat",
+        "set_path_shared",
+        "apply_proposal",
+        "undo_change",
     }
     assert unknown["error"]["code"] == -32601
 
@@ -307,3 +338,53 @@ async def test_reads_and_exports_hide_the_answer_until_the_learner_attempts(
     )
     assert f"{wrong + 1}. {check.options[wrong]} _(learner's answer)_" in text_after
     assert f"_Explanation:_ {check.explanation}" in text_after
+
+
+@pytest.mark.anyio
+async def test_an_assistant_imports_a_path_and_the_learner_works_it(
+    app: FastAPI, mcp_on: None, spawn: CollectingSpawn
+) -> None:
+    from tests.integration.test_path_import_api import body as import_body
+
+    _as(app, USERINFO)
+    async with _client(app) as client:
+        imported = await _call(client, "import_path", **import_body())
+        assert "isError" not in imported, imported
+        path_id = imported["structuredContent"]["id"]
+        path = (await _call(client, "get_path", path_id=path_id))["structuredContent"]
+        first = path["units"][0]["lessons"][0]["id"]
+        async with db.async_session() as session:
+            from sqlalchemy import select
+
+            check = await session.scalar(
+                select(QuickCheck).where(QuickCheck.lesson_id == UUID(first))
+            )
+            assert check is not None
+        attempt = await _call(
+            client,
+            "record_attempt",
+            lesson_id=first,
+            selected_index=check.correct_index,
+        )
+        done = await _call(
+            client, "complete_lesson", lesson_id=first, tz_offset_minutes=300
+        )
+        bad_tz = await _call(
+            client, "complete_lesson", lesson_id=first, tz_offset_minutes=5000
+        )
+        progress = await _call(client, "get_progress", tz_offset_minutes=300)
+        export = await _call(client, "export_path", path_id=path_id)
+        broken = import_body()
+        broken["units"][0]["lessons"][0]["quick_check"]["correct_index"] = 3
+        broken["units"][0]["lessons"][0]["quick_check"]["options"] = ["a", "b", "c"]
+        rejected = await _call(client, "import_path", **broken)
+
+    assert path["status"] == "ready"
+    assert attempt["structuredContent"]["outcome"] == "correct"
+    assert done["structuredContent"]["unlock_state"] == "complete"
+    # The query parameter reaches the route: an out-of-range offset is its 422.
+    assert bad_tz["content"][0]["text"].startswith("422")
+    assert progress["structuredContent"]["paths"][0]["path_id"] == path_id
+    assert "It borrows _(correct, learner's answer)_" in export["content"][0]["text"]
+    assert rejected["isError"] is True
+    assert "Unit 1, lesson 1" in rejected["content"][0]["text"]

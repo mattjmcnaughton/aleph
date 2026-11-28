@@ -33,9 +33,10 @@ function ApiKeysPage() {
       <p className="kicker">Settings</p>
       <h1 className="mt-2 page-title">API keys</h1>
       <p className="mt-3 text-base leading-6 text-mist">
-        Connect Claude, Cursor or another AI app to Aleph. Once connected it can read your paths and
-        lessons, start new paths and edit their titles, Teaching style and About you. It can't
-        delete anything, and a Quick check's answer stays hidden until you've answered it.
+        Connect Claude, Cursor or another AI app to Aleph. Once connected it can read your paths,
+        lessons, Beats and progress, start or import paths, and record your Quick check answers when
+        you give them. It can't delete or share anything, and a Quick check's answer stays hidden
+        until you've answered it.
       </p>
       {enabled ? (
         <ApiKeys />

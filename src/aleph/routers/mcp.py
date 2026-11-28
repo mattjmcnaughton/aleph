@@ -201,11 +201,84 @@ INSTRUCTIONS = (
     "create_path starts generation and returns an id; poll get_path until status "
     "is ready, failed or refused. Lessons are generated a few at a time as the "
     "learner works through them, so export_path includes only generated lessons. "
-    "A Quick check's answer appears only after the learner has answered it."
+    "A Quick check's answer appears only after the learner has answered it. "
+    "import_path stores a path you wrote yourself, every lesson complete. "
+    "record_attempt and complete_lesson act for the learner: use them only with "
+    "the learner's own answer or say-so."
 )
 
 _UUID = {"type": "string", "format": "uuid"}
 _LEVEL = {"type": "string", "enum": ["new_to_it", "some_experience", "work_in_it"]}
+_TZ = {
+    "type": "integer",
+    "minimum": -900,
+    "maximum": 900,
+    "description": "The learner's getTimezoneOffset() in minutes (UTC is 0).",
+}
+
+
+def _text(max_length: int, min_length: int = 1) -> dict[str, Any]:
+    return {"type": "string", "minLength": min_length, "maxLength": max_length}
+
+
+def _strings(max_items: int, max_length: int) -> dict[str, Any]:
+    return {"type": "array", "items": _text(max_length), "maxItems": max_items}
+
+
+_IMPORT_QUICK_CHECK = {
+    "type": "object",
+    "properties": {
+        "stem": _text(2000),
+        "options": {**_strings(4, 500), "minItems": 3},
+        "correct_index": {"type": "integer", "minimum": 0, "maximum": 3},
+        "explanation": _text(2000),
+        "grading_key": {
+            "type": "object",
+            "properties": {
+                "points": {**_strings(3, 2000), "minItems": 2},
+                "misconceptions": {**_strings(3, 2000), "minItems": 1},
+            },
+            "required": ["points", "misconceptions"],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["stem", "options", "correct_index", "explanation", "grading_key"],
+    "additionalProperties": False,
+}
+_IMPORT_UNITS = {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 50,
+    "items": {
+        "type": "object",
+        "properties": {
+            "title": _text(200),
+            "summary": _text(1000, 0),
+            "lessons": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": _text(200),
+                        "read_passage": {
+                            **_text(40_000),
+                            "description": (
+                                "Markdown, roughly 200-500 words: headings, lists, "
+                                "code, tables; no raw HTML, images or ```visual."
+                            ),
+                        },
+                        "quick_check": _IMPORT_QUICK_CHECK,
+                    },
+                    "required": ["title", "read_passage", "quick_check"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["title", "lessons"],
+        "additionalProperties": False,
+    },
+}
 
 
 class ToolError(Exception):
@@ -224,6 +297,8 @@ class Tool:
     method: str = "GET"
     route: str = ""
     body: tuple[str, ...] = ()
+    # Query parameters, such as ``tz_offset_minutes``.
+    query: tuple[str, ...] = ()
 
     def listing(self) -> dict[str, Any]:
         return {
@@ -377,6 +452,318 @@ TOOLS = (
         route="/api/v1/about-you",
         body=("about_you",),
     ),
+    Tool(
+        name="import_path",
+        title="Import a written path",
+        description=(
+            "Store a path you wrote: units of lessons, each with a Read passage "
+            "and a Quick check (3-4 distinct options, the correct index, an "
+            "explanation and a Grading key). It's checked by the same rules as "
+            "generated lessons; a 422 names the first broken rule and where. "
+            "Lesson titles must be unique. Counts against the daily path limit."
+        ),
+        properties={
+            "topic": _text(500),
+            "level": _LEVEL,
+            "title": _text(200),
+            "teaching_style": _text(2000),
+            "units": _IMPORT_UNITS,
+        },
+        required=("topic", "level", "units"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/paths/import",
+        body=("topic", "level", "title", "teaching_style", "units"),
+    ),
+    Tool(
+        name="retry_path",
+        title="Retry a failed path",
+        description=(
+            "Retry a path whose outline failed. Counts against the daily limit."
+        ),
+        properties={"path_id": _UUID},
+        required=("path_id",),
+        read_only=False,
+        method="POST",
+        route="/api/v1/paths/{path_id}/retry",
+    ),
+    Tool(
+        name="generate_lesson",
+        title="Generate a lesson",
+        description=(
+            "Ensure or retry a lesson's generation, then poll get_lesson. Only the "
+            "next lesson in line generates; counts against the daily lesson limit."
+        ),
+        properties={"lesson_id": _UUID},
+        required=("lesson_id",),
+        read_only=False,
+        method="POST",
+        route="/api/v1/lessons/{lesson_id}/generate",
+    ),
+    Tool(
+        name="record_attempt",
+        title="Record a Quick check answer",
+        description=(
+            "Record the learner's answer to a lesson's Quick check (0-based "
+            "option index) and their optional reasoning, and reveal the correct "
+            "answer. The first answer is final. Only send the learner's own answer."
+        ),
+        properties={
+            "lesson_id": _UUID,
+            "selected_index": {"type": "integer", "minimum": 0},
+            "reasoning": _text(2000),
+        },
+        required=("lesson_id", "selected_index"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/lessons/{lesson_id}/attempt",
+        body=("selected_index", "reasoning"),
+    ),
+    Tool(
+        name="answer_follow_up",
+        title="Answer the reasoning follow-up",
+        description=(
+            "The learner's answer to the one follow-up question on their reasoning."
+        ),
+        properties={"lesson_id": _UUID, "answer": _text(2000)},
+        required=("lesson_id", "answer"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/lessons/{lesson_id}/reasoning/follow-up",
+        body=("answer",),
+    ),
+    Tool(
+        name="complete_lesson",
+        title="Mark a lesson complete",
+        description=(
+            "Mark the learner's next lesson complete, when the learner says "
+            "they've done it. Counts toward streaks."
+        ),
+        properties={"lesson_id": _UUID, "tz_offset_minutes": _TZ},
+        required=("lesson_id",),
+        read_only=False,
+        method="POST",
+        route="/api/v1/lessons/{lesson_id}/complete",
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="get_lesson_conversation",
+        title="Get a lesson's tutor conversation",
+        description="The learner's tutor conversation on one lesson, oldest first.",
+        properties={"lesson_id": _UUID},
+        required=("lesson_id",),
+        route="/api/v1/lessons/{lesson_id}/conversation",
+    ),
+    Tool(
+        name="get_shaping_conversation",
+        title="Get a path's shaping conversation",
+        description="The learner's conversation about reshaping one path.",
+        properties={"path_id": _UUID},
+        required=("path_id",),
+        route="/api/v1/paths/{path_id}/shaping/conversation",
+    ),
+    Tool(
+        name="get_change_history",
+        title="Get a path's Change history",
+        description="Changes applied to a path's outline, newest first.",
+        properties={"path_id": _UUID},
+        required=("path_id",),
+        route="/api/v1/paths/{path_id}/changes",
+    ),
+    Tool(
+        name="draft_path",
+        title="Draft a path from an idea",
+        description=(
+            "Turn an idea into a draft topic, level, Guidance and Teaching style. "
+            "Stores nothing: pass the draft to create_path. Send earlier "
+            "interview answers and the previous draft to sharpen it."
+        ),
+        properties={
+            "idea": _text(1000),
+            "answers": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                    "type": "object",
+                    "properties": {"question": _text(300), "answer": _text(500)},
+                    "required": ["question", "answer"],
+                },
+            },
+            "previous": {"type": "object"},
+        },
+        required=("idea",),
+        method="POST",
+        route="/api/v1/path-drafts",
+        body=("idea", "answers", "previous"),
+    ),
+    Tool(
+        name="draft_questions",
+        title="Interview questions for a draft",
+        description="2-5 questions that would sharpen a path draft. Stores nothing.",
+        properties={
+            "idea": _text(1000),
+            "draft": {"type": "object"},
+            "answers": {"type": "array", "maxItems": 20},
+        },
+        required=("idea", "draft"),
+        method="POST",
+        route="/api/v1/path-drafts/questions",
+        body=("idea", "draft", "answers"),
+    ),
+    Tool(
+        name="get_progress",
+        title="Get progress",
+        description=(
+            "The learner's daily streak, recent activity and per-path progress."
+        ),
+        properties={"tz_offset_minutes": _TZ},
+        route="/api/v1/progress/summary",
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="get_learning_summary",
+        title="Get the Learning summary",
+        description="Aleph's written summary of what the learner knows, if any.",
+        properties={},
+        route="/api/v1/learning-summary",
+    ),
+    Tool(
+        name="refresh_learning_summary",
+        title="Refresh the Learning summary",
+        description="Start rewriting the Learning summary; poll get_learning_summary.",
+        properties={},
+        read_only=False,
+        method="POST",
+        route="/api/v1/learning-summary",
+    ),
+    Tool(
+        name="list_beats",
+        title="List Beats",
+        description="The learner's Beats: topics an analyst follows, with Briefs.",
+        properties={"tz_offset_minutes": _TZ},
+        route="/api/v1/beats",
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="get_beat",
+        title="Get a Beat",
+        description="One Beat and its Briefs.",
+        properties={"beat_id": _UUID, "tz_offset_minutes": _TZ},
+        required=("beat_id",),
+        route="/api/v1/beats/{beat_id}",
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="deploy_beat",
+        title="Deploy a Beat",
+        description=(
+            "Start following a topic: an analyst researches it and writes a "
+            "weekly Brief on anchor_weekday (0 is Monday)."
+        ),
+        properties={
+            "topic": _text(500),
+            "level": _LEVEL,
+            "anchor_weekday": {"type": "integer", "minimum": 0, "maximum": 6},
+            "guidance": _text(4000),
+            "tz_offset_minutes": _TZ,
+        },
+        required=("topic", "level", "anchor_weekday"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/beats",
+        body=("topic", "level", "anchor_weekday", "guidance"),
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="retry_beat",
+        title="Retry a Beat's research",
+        description="Retry a Beat whose last research run failed.",
+        properties={"beat_id": _UUID, "tz_offset_minutes": _TZ},
+        required=("beat_id",),
+        read_only=False,
+        method="POST",
+        route="/api/v1/beats/{beat_id}/retry",
+        query=("tz_offset_minutes",),
+    ),
+    Tool(
+        name="get_brief",
+        title="Get a Brief",
+        description="One Brief: its Markdown body and Sources.",
+        properties={"brief_id": _UUID},
+        required=("brief_id",),
+        route="/api/v1/briefs/{brief_id}",
+    ),
+    Tool(
+        name="start_starting_point",
+        title="Check what the learner knows",
+        description=(
+            "Write a short multiple-choice check on a topic, to find where a "
+            "path should start. Creates no path."
+        ),
+        properties={"topic": _text(500), "level": _LEVEL, "guidance": _text(4000)},
+        required=("topic", "level"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/starting-points",
+        body=("topic", "level", "guidance"),
+    ),
+    Tool(
+        name="answer_starting_point",
+        title="Answer a starting-point check",
+        description=(
+            "The learner's answers (option_index null means \"I don't know yet\"), "
+            "graded into what they know, are shaky on, or is new."
+        ),
+        properties={
+            "starting_point_id": _UUID,
+            "answers": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "question_id": {"type": "string"},
+                        "option_index": {"type": ["integer", "null"]},
+                        "why": {"type": "string"},
+                    },
+                    "required": ["question_id"],
+                },
+            },
+        },
+        required=("starting_point_id", "answers"),
+        read_only=False,
+        method="POST",
+        route="/api/v1/starting-points/{starting_point_id}/answers",
+        body=("answers",),
+    ),
+    Tool(
+        name="get_notification_preferences",
+        title="Get notification preferences",
+        description="Reminder and notification settings for the account.",
+        properties={},
+        route="/api/v1/notification-preferences",
+    ),
+    Tool(
+        name="set_notification_preferences",
+        title="Set notification preferences",
+        description="Replace the reminder and notification settings.",
+        properties={
+            "reminder_enabled": {"type": "boolean"},
+            "reminder_hour": {"type": "integer", "minimum": 0, "maximum": 23},
+            "path_ready_enabled": {"type": "boolean"},
+            "brief_published_enabled": {"type": "boolean"},
+        },
+        read_only=False,
+        method="PUT",
+        route="/api/v1/notification-preferences",
+        body=(
+            "reminder_enabled",
+            "reminder_hour",
+            "path_ready_enabled",
+            "brief_published_enabled",
+        ),
+    ),
 )
 TOOLS_BY_NAME = {tool.name: tool for tool in TOOLS}
 
@@ -413,7 +800,10 @@ async def _forward(
             }
         )
         body = {key: arguments[key] for key in tool.body if key in arguments}
-        data = await _api(api, tool.method, route, body if tool.body else None)
+        params = {key: arguments[key] for key in tool.query if key in arguments}
+        data = await _api(
+            api, tool.method, route, body if tool.body else None, params=params
+        )
     return {
         "content": [{"type": "text", "text": json.dumps(data)}],
         "structuredContent": data,
@@ -437,9 +827,14 @@ def _api_client(request: Request) -> AsyncClient:
 
 
 async def _api(
-    api: AsyncClient, method: str, route: str, body: Mapping[str, Any] | None = None
+    api: AsyncClient,
+    method: str,
+    route: str,
+    body: Mapping[str, Any] | None = None,
+    *,
+    params: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    response = await api.request(method, route, json=body)
+    response = await api.request(method, route, json=body, params=params or None)
     data = response.json() if response.content else {}
     if response.is_error:
         error = data.get("error", {}) if isinstance(data, dict) else {}
