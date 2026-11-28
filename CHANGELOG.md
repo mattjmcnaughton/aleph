@@ -1,3 +1,10 @@
+# [1.61.0](https://github.com/mattjmcnaughton/aleph/compare/v1.60.1...v1.61.0) (2026-11-28)
+
+
+### Features
+
+* **web:** new Point logo, favicon and Home Screen icons ([c8ef9b2](https://github.com/mattjmcnaughton/aleph/commit/c8ef9b2529a85ae6f6d467618694484ae1204168))
+
 ## [1.60.1](https://github.com/mattjmcnaughton/aleph/compare/v1.60.0...v1.60.1) (2026-11-27)
 
 
