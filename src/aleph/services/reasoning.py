@@ -241,7 +241,7 @@ class ReasoningService:
         self._config = config
         self._timeout = timeout_seconds
 
-    async def _assess(self, deps: ReasoningDeps) -> ReasoningAssessment | None:
+    async def assess(self, deps: ReasoningDeps) -> ReasoningAssessment | None:
         agent = build_reasoning_grader_agent()
         try:
             async with asyncio.timeout(self._timeout):
@@ -266,7 +266,7 @@ class ReasoningService:
         reasoning: Reasoning,
     ) -> None:
         """Grade the first round and commit the result (or the failure)."""
-        assessment = await self._assess(_deps(quick_check, attempt, reasoning))
+        assessment = await self.assess(_deps(quick_check, attempt, reasoning))
         await ReasoningRepository(session).record_assessment(
             reasoning.id, assessment.model_dump() if assessment else None
         )
@@ -298,7 +298,7 @@ class ReasoningService:
             reasoning,
             FollowUp(question=question, answer=answer),
         )
-        assessment = await self._assess(deps)
+        assessment = await self.assess(deps)
         await repo.record_follow_up_assessment(
             reasoning.id, assessment.model_dump() if assessment else None
         )

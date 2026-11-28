@@ -7,6 +7,8 @@ rule and the validator that keeps the model's report honest.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from pydantic_ai import ModelRetry
 
@@ -110,6 +112,18 @@ def test_validate_assessment_rejects(
 ) -> None:
     with pytest.raises(ModelRetry, match=match):
         validate_assessment(deps, _assessment(**overrides))
+
+
+def test_a_starting_point_grading_asks_no_follow_up() -> None:
+    deps = replace(_deps(), ask_follow_up=False)
+    partial = _assessment(covered_points=[0])
+    assert validate_assessment(deps, partial) is partial
+    with pytest.raises(ModelRetry, match="empty on this round"):
+        validate_assessment(
+            deps, _assessment(covered_points=[0], follow_up_question="Why?")
+        )
+    assert "Leave `follow_up_question` empty" in build_reasoning_prompt(deps)
+    assert "ONE short question" not in build_reasoning_prompt(deps)
 
 
 def test_the_follow_up_round_accepts_a_partial_grade_without_a_question() -> None:

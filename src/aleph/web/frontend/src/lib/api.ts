@@ -1473,6 +1473,78 @@ export function createDraftQuestions(
   });
 }
 
+// --- Starting point (docs/tdds/starting-point.md) ------------------------------
+// "Check what you know" on New path. Questions arrive without their answers;
+// the result reveals them and proposes a Level and Guidance lines the learner
+// may copy into the form. Nothing here creates or changes a path.
+
+export interface StartingPointQuestion {
+  id: string;
+  concept: string;
+  stem: string;
+  options: string[];
+}
+
+export interface StartingPoint {
+  id: string;
+  questions: StartingPointQuestion[];
+}
+
+export interface StartingPointAnswer {
+  question_id: string;
+  /** `null` is "I don't know yet". */
+  option_index: number | null;
+  why?: string;
+}
+
+export type Standing = "known" | "shaky" | "new";
+
+export interface StartingPointConcept {
+  question_id: string;
+  concept: string;
+  tier: "prerequisite" | "core";
+  standing: Standing;
+  chosen_index: number | null;
+  correct_index: number;
+  correct_option: string;
+  explanation: string;
+  why: string | null;
+  /** False when a written Why could not be graded. */
+  why_checked: boolean;
+  feedback: string | null;
+}
+
+export interface StartingPointResult {
+  level: Level;
+  level_changed: boolean;
+  concepts: StartingPointConcept[];
+  guidance_lines: string[];
+}
+
+/** `502 starting_point_failed` when no questions could be written. */
+export function createStartingPoint(input: {
+  topic: string;
+  level: Level;
+  guidance?: string;
+}): Promise<StartingPoint> {
+  return apiFetch<StartingPoint>(apiV1Path("/starting-points"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function answerStartingPoint(
+  id: string,
+  answers: StartingPointAnswer[],
+): Promise<StartingPointResult> {
+  return apiFetch<StartingPointResult>(apiV1Path(`/starting-points/${id}/answers`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers }),
+  });
+}
+
 // --- Public profiles (docs/api.md, Public profiles TDD) ----------------------
 
 /** Owner settings: `GET`/`PUT /api/v1/account/public-profile`. */

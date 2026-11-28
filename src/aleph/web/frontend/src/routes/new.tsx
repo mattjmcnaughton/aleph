@@ -30,6 +30,8 @@ import { CopyCredit } from "../components/public-profile";
 import { PathDraftFlow } from "../components/path-draft/path-draft-flow";
 import { usePathDraft } from "../components/path-draft/use-path-draft";
 import { LevelFieldset } from "../components/level-fieldset";
+import { StartingPointCard } from "../components/starting-point-card";
+import { appendGuidance } from "../lib/starting-point";
 import { TeachingStyleField } from "../components/teaching-style-field";
 import { PRIMARY_CTA, RetryNotices, Spinner, StateCard } from "../components/state-card";
 import { sessionQueryOptions } from "../lib/auth";
@@ -111,6 +113,9 @@ function NewPath() {
   const materialEnabled = useFeatureFlag("material");
   const [material, setMaterial] = useState<MaterialDraft[]>([]);
   const [materialMode, setMaterialMode] = useState<MaterialMode>("teach");
+  // Starting point (docs/prds/starting-point.md), behind the dark
+  // `starting_point` flag: questions under Level whose result only fills the form.
+  const startingPointEnabled = useFeatureFlag("starting_point");
 
   // A Copy (CONTEXT.md): fetch the Shared path's creation inputs once, fill
   // only the fields still empty, and send its id for credit. Never submits on
@@ -350,6 +355,19 @@ function NewPath() {
           submittingLabel={
             materialEnabled && material.length > 0 ? "Reading your Material…" : undefined
           }
+          startingPoint={
+            startingPointEnabled ? (
+              <StartingPointCard
+                topic={topic}
+                level={level}
+                guidance={guidance}
+                onUse={({ level: proposed, lines }) => {
+                  if (proposed) changeLevel(proposed);
+                  setGuidance((current) => appendGuidance(current, lines, GUIDANCE_MAX_LENGTH));
+                }}
+              />
+            ) : null
+          }
           materialField={
             materialEnabled ? (
               <MaterialField
@@ -438,6 +456,8 @@ interface FormProps {
   submittingLabel?: string;
   /** The Material field, when the `material` flag is on; placed under the topic. */
   materialField?: React.ReactNode;
+  /** The Starting point card, when its flag is on; placed under Level. */
+  startingPoint?: React.ReactNode;
   rateLimited: boolean;
   errored: boolean;
   /**
@@ -466,6 +486,7 @@ function OnboardingForm({
   submitting,
   submittingLabel,
   materialField,
+  startingPoint,
   rateLimited,
   errored,
   modelPicker,
@@ -550,6 +571,8 @@ function OnboardingForm({
       </div>
 
       <LevelFieldset level={level} onChange={onLevelChange} idPrefix="level" />
+
+      {startingPoint}
 
       <fieldset className="mt-6" aria-describedby="onboarding-search-help">
         <legend className="text-sm font-medium text-porcelain">Web search</legend>

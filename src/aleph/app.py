@@ -26,6 +26,7 @@ from aleph.routers.v1 import paths as v1_paths
 from aleph.routers.v1 import progress as v1_progress
 from aleph.routers.v1 import public as v1_public
 from aleph.routers.v1 import shaping as v1_shaping
+from aleph.routers.v1 import starting_points as v1_starting_points
 from aleph.routers.v1 import tutor as v1_tutor
 from aleph.services.generation import generation_orchestrator
 from aleph.services.lifecycle import GenerationLifecycle
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(v1_paths.router)
     app.include_router(v1_path_drafts.router)
+    app.include_router(v1_starting_points.router)
     app.include_router(v1_lessons.router)
     app.include_router(v1_notifications.router)
     app.include_router(v1_account.router)

@@ -79,6 +79,8 @@ PUBLIC_PROFILES = "public_profiles"
 MATERIAL = "material"
 # Reasoning on Quick checks: dark (off, on for admins).
 EXPLAIN_CHECKS = "explain_checks"
+# Starting point: dark (off, on for admins).
+STARTING_POINT = "starting_point"
 
 LEARNER = AuthIdentity(
     issuer="https://issuer.example.test",
@@ -161,6 +163,7 @@ def _resolved(
     public_profiles: bool = False,
     material: bool = False,
     explain_checks: bool = False,
+    starting_point: bool = False,
 ) -> dict[str, bool]:
     """The full resolved map — the session carries **every** registered flag.
 
@@ -190,6 +193,7 @@ def _resolved(
         PUBLIC_PROFILES: public_profiles,
         MATERIAL: material,
         EXPLAIN_CHECKS: explain_checks,
+        STARTING_POINT: starting_point,
     }
 
 
@@ -252,6 +256,7 @@ async def test_admin_lists_every_registered_flag(
                 _flag_row(MCP, enabled_default=False),
                 _flag_row(PUBLIC_PROFILES, enabled_default=False),
                 _flag_row(SHAPING, enabled_default=False),
+                _flag_row(STARTING_POINT, enabled_default=False),
                 _flag_row(STREAKS, enabled_default=False),
                 _flag_row(TUTOR, enabled_default=False),
             ]
@@ -375,6 +380,7 @@ async def test_dark_flags_resolve_on_for_admins(
             mcp=True,
             material=True,
             explain_checks=True,
+            starting_point=True,
         )
         # The global defaults are still off — nothing was mutated to make the
         # admin's map true.
@@ -388,6 +394,7 @@ async def test_dark_flags_resolve_on_for_admins(
             _flag_row(MCP, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
+            _flag_row(STARTING_POINT, enabled_default=False),
             _flag_row(STREAKS, enabled_default=False),
             _flag_row(TUTOR, enabled_default=False),
         ]
@@ -426,6 +433,7 @@ async def test_override_flips_a_learner_on_and_clears_idempotently(
             _flag_row(MCP, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
+            _flag_row(STARTING_POINT, enabled_default=False),
             _flag_row(STREAKS, enabled_default=False),
             _flag_row(TUTOR, enabled_default=False, override_count=1),
         ]
@@ -451,6 +459,7 @@ async def test_override_flips_a_learner_on_and_clears_idempotently(
             mcp=True,
             material=True,
             explain_checks=True,
+            starting_point=True,
         )
 
         # DELETE is idempotent: clearing an absent override is still a 204.
@@ -468,6 +477,7 @@ async def test_override_flips_a_learner_on_and_clears_idempotently(
             mcp=True,
             material=True,
             explain_checks=True,
+            starting_point=True,
         )
         assert await _override_count() == 0
 
@@ -494,6 +504,7 @@ async def test_settings_default_flips_the_flag_without_a_deploy(
             _flag_row(MCP, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
+            _flag_row(STARTING_POINT, enabled_default=False),
             _flag_row(STREAKS, enabled_default=False),
             _flag_row(TUTOR, enabled_default=True),
         ]

@@ -10,6 +10,7 @@ import { pathsHandlers } from "./paths";
 import { progressHandlers } from "./progress";
 import { publicHandlers } from "./public";
 import { shapingHandlers } from "./shaping";
+import { startingPointHandlers } from "./starting-points";
 import { tutorHandlers } from "./tutor";
 
 // Contract-shaped fakes for the session endpoint AL-020/AL-021 will serve live.
@@ -95,6 +96,7 @@ export const handlers = [
   http.post(AUTH_LOGOUT_PATH, () => new HttpResponse(null, { status: 204 })),
   ...pathsHandlers,
   ...pathDraftHandlers,
+  ...startingPointHandlers,
   ...lessonsHandlers,
   ...tutorHandlers,
   ...shapingHandlers,

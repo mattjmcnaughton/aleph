@@ -171,7 +171,7 @@ import hashlib
 import json
 import re
 from functools import cache
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 from pydantic_ai.messages import (
     ModelResponse,
@@ -201,10 +201,12 @@ from aleph.agents.path_draft import (
     InterviewQuestions,
     PathDraft,
 )
+from aleph.agents.reasoning_grader import NO_FOLLOW_UP_RULES
 from aleph.agents.researcher import Finding, Findings
 from aleph.agents.shaper import (
     PROPOSE_PATH_EDIT_TOOL_NAME as AGENT_PROPOSE_PATH_EDIT_TOOL_NAME,
 )
+from aleph.agents.starting_point import StartingPointQuestion, StartingPointQuestions
 from aleph.agents.tutor import TUTOR_CHECK_TOOL_NAME as AGENT_TUTOR_CHECK_TOOL_NAME
 
 if TYPE_CHECKING:
@@ -999,7 +1001,9 @@ def _build_reasoning_assessment(text: str) -> dict[str, object]:
         "covered_points": covered,
         "misconceptions_shown": misconceptions,
         "feedback": feedback,
-        "follow_up_question": "" if solid else STUB_FOLLOW_UP_QUESTION,
+        "follow_up_question": ""
+        if solid or NO_FOLLOW_UP_RULES in text
+        else STUB_FOLLOW_UP_QUESTION,
     }
 
 
@@ -1258,12 +1262,24 @@ def _stub_respond(messages: Sequence[ModelMessage], info: AgentInfo) -> ModelRes
     summary_tool = _tool_with(info.output_tools, "suggestions")
     draft_tool = _tool_with(info.output_tools, "teaching_style")
     questions_tool = _tool_with(info.output_tools, "questions")
+    starting_point_tool = _tool_with(info.output_tools, "concept_questions")
     grader_tool = _tool_with(info.output_tools, "covered_points")
     digest_tool = _tool_with(info.output_tools, "prerequisites")
     if digest_tool is not None:
         return ModelResponse(
             parts=[
                 ToolCallPart(tool_name=digest_tool.name, args=_build_paper_digest(text))
+            ]
+        )
+    if starting_point_tool is not None:
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=starting_point_tool.name,
+                    args=_build_starting_point_questions(
+                        _extract_topic_line(text) or topic
+                    ).model_dump(),
+                )
             ]
         )
     if grader_tool is not None:
@@ -1573,6 +1589,44 @@ def _build_interview_questions(text: str) -> InterviewQuestions:
         questions=[
             InterviewQuestion(prompt=p, why=w, options=list(o), multi=m)
             for p, w, o, m in fresh[:4]
+        ]
+    )
+
+
+# --- the Starting point agent (agents/starting_point.py) -----------------------
+# Two prerequisite and three core questions on the topic, the right option at a
+# fixed index each (the service shuffles them), so e2e and the demo can steer
+# every standing through the grader's word-count rule above.
+
+
+def _build_starting_point_questions(topic: str) -> StartingPointQuestions:
+    concepts: tuple[tuple[Literal["prerequisite", "core"], str], ...] = (
+        ("prerequisite", f"What {topic} builds on"),
+        ("prerequisite", f"The vocabulary of {topic}"),
+        ("core", f"The core idea of {topic}"),
+        ("core", f"How {topic} works in practice"),
+        ("core", f"Where {topic} goes wrong"),
+    )
+    return StartingPointQuestions(
+        concept_questions=[
+            StartingPointQuestion(
+                concept=concept[:60],
+                tier=tier,
+                stem=f"Which statement about {concept.lower()} is right?",
+                options=[
+                    f"It follows from one principle that holds in every case ({n}).",
+                    f"It depends only on memorising the terms ({n}).",
+                    f"It has no effect on the rest of the subject ({n}).",
+                ],
+                correct_index=0,
+                explanation=f"{concept} rests on one principle that always holds.",
+                key_points=[
+                    f"States the principle behind {concept.lower()}.",
+                    "Applies the principle to the question.",
+                ],
+                misconceptions=["Thinks memorising terms is understanding."],
+            )
+            for n, (tier, concept) in enumerate(concepts, start=1)
         ]
     )
 

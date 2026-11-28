@@ -12,6 +12,7 @@ import { resetProgress } from "../src/mocks/progress";
 import { resetPublic } from "../src/mocks/public";
 import { server } from "../src/mocks/server";
 import { resetShaping } from "../src/mocks/shaping";
+import { resetStartingPoints } from "../src/mocks/starting-points";
 import { resetTutor } from "../src/mocks/tutor";
 
 window.scrollTo = vi.fn();
@@ -38,6 +39,7 @@ afterEach(() => {
   resetPaths();
   resetApiKeys();
   resetPathDrafts();
+  resetStartingPoints();
   resetLessons();
   resetTutor();
   resetShaping();

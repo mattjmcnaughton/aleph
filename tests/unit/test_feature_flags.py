@@ -215,6 +215,7 @@ def test_the_registry_is_exactly_the_registered_flags() -> None:
             "public_profiles",
             "material",
             "explain_checks",
+            "starting_point",
         }
     )
 

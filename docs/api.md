@@ -663,6 +663,22 @@ cap yet, like the tutor's cap shipping at `0`: they are stateless and create
 nothing, but each call is a billed model run, so a per-learner cap is the
 expected next step.
 
+## Starting points (`/api/v1`)
+
+Session-cookie protected. **Starting point** (docs/prds/starting-point.md): a few
+questions on New path, before Build, that show where the learner starts. The
+whole router is behind the `starting_point` flag (`404` when off; dark, on for
+admins). Neither route creates or changes a path: the result proposes a Level
+and Guidance lines that the client copies into the form only on "Use these",
+and nothing on a path refers to it. Each check reads the learner's **About you**.
+
+| Method | Path | Body | Success | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| `POST` | `/api/v1/starting-points` | `{topic, level, guidance?}` | `201 {id, questions: [{id, concept, stem, options}]}` | One model run writes 4–6 single-select questions: 1–2 on what the Topic assumes, 3–4 on what a path on it teaches first. Options are shuffled; the answer, explanation and Grading key are **not** returned until the answers are in. Bounds as `POST /paths`. `502 starting_point_failed` when no questions could be written (never an empty list); `429 rate_limited` after 10 checks in a UTC day (admins exempt). |
+| `POST` | `/api/v1/starting-points/{id}/answers` | `{answers: [{question_id, option_index?, why?}]}` | `200 {level, level_changed, concepts, guidance_lines}` | One answer per question, exactly once (`422` otherwise). `option_index` `null` or omitted is "I don't know yet"; `why` (1–1000 chars) is graded by the Reasoning grader with no follow-up, in parallel. Each concept is `{question_id, concept, tier, standing, chosen_index, correct_index, correct_option, explanation, why, why_checked, feedback}`, where `standing` is `known` (right option **and** a solid Why), `shaky` or `new`. A Why the grader failed on has `why_checked: false` and counts at best as `shaky`. Answers are accepted once: a repeat is `409`. `404` for another learner's check. |
+
+Checks are deleted by the hourly tick 48 hours after creation.
+
 ## Account profile (`/api/v1`)
 
 Session-cookie protected; every route reads or writes only the caller's own account.

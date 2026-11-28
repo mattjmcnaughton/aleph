@@ -14,6 +14,7 @@ from aleph.services.briefing import BriefingService
 from aleph.services.notifications import notification_service
 from aleph.services.retrieval import ExaRetriever
 from aleph.services.scheduled_beats import run_beats
+from aleph.services.starting_point import starting_point_service
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
@@ -67,7 +68,11 @@ async def main() -> int:
 
     try:
         return await run_steps(
-            [("reminders", notification_service.reminders), ("beats", beats)],
+            [
+                ("reminders", notification_service.reminders),
+                ("beats", beats),
+                ("starting_points", starting_point_service.purge),
+            ],
             timeout_seconds=settings.job_step_timeout_seconds,
         )
     finally:

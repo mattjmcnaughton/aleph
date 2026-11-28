@@ -2008,6 +2008,10 @@ def test_learner_profile_migration_is_reversible(isolated_database: str) -> None
     assert "learning_summaries" in asyncio.run(_tables(database_url))
 
 
+# Tables added after 0030, which every downgrade below 0030 removes too.
+LATER_TABLES = {"starting_points"}
+
+
 def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
     isolated_database: str,
 ) -> None:
@@ -2022,12 +2026,16 @@ def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
     assert asyncio.run(_tables(database_url)) == (
         at_head
         - {"lesson_visuals", "reasonings", "api_keys", "oauth_codes"}
+        - LATER_TABLES
         - MATERIAL_TABLES
     )
     assert "lesson_visual_kind" not in asyncio.run(_enum_types(database_url))
     run_alembic(database_url, "0024_lesson_visuals")
     assert asyncio.run(_tables(database_url)) == (
-        at_head - {"reasonings", "api_keys", "oauth_codes"} - MATERIAL_TABLES
+        at_head
+        - {"reasonings", "api_keys", "oauth_codes"}
+        - MATERIAL_TABLES
+        - LATER_TABLES
     )
     assert "lesson_visual_kind" in asyncio.run(_enum_types(database_url))
 
@@ -2067,7 +2075,10 @@ def test_linked_material_migration_downgrades_and_reapplies_cleanly(
     run_alembic(database_url, "0025_public_profiles", downgrade=True)
     # 0027, 0028 and 0029 sit above, so their tables go too.
     assert asyncio.run(_tables(database_url)) == (
-        tables - MATERIAL_TABLES - {"reasonings", "api_keys", "oauth_codes"}
+        tables
+        - MATERIAL_TABLES
+        - {"reasonings", "api_keys", "oauth_codes"}
+        - LATER_TABLES
     )
     for table, added in MATERIAL_COLUMNS.items():
         assert asyncio.run(_columns(database_url, table)) == (
@@ -2091,7 +2102,7 @@ def test_quick_check_explanations_migration_downgrades_and_reapplies_cleanly(
     assert "grading_key" in columns
 
     run_alembic(database_url, "0026_linked_material", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {
+    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES - {
         "reasonings",
         "api_keys",
         "oauth_codes",
@@ -2114,7 +2125,9 @@ def test_api_keys_migration_downgrades_and_reapplies_cleanly(
     assert "api_keys" in tables
 
     run_alembic(database_url, "0027_quick_check_explanations", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {"api_keys", "oauth_codes"}
+    assert asyncio.run(_tables(database_url)) == (
+        tables - {"api_keys", "oauth_codes"} - LATER_TABLES
+    )
 
     run_alembic(database_url, "head")
     assert asyncio.run(_tables(database_url)) == tables
@@ -2150,7 +2163,9 @@ def test_mcp_oauth_migration_downgrades_and_reapplies_cleanly(
     )
 
     run_alembic(database_url, "0028_api_keys", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {"oauth_codes"}
+    assert asyncio.run(_tables(database_url)) == (
+        tables - {"oauth_codes"} - LATER_TABLES
+    )
     assert asyncio.run(_columns(database_url, "api_keys")) == API_KEY_0028_COLUMNS
 
     run_alembic(database_url, "head")
@@ -2171,10 +2186,25 @@ def test_paper_digests_migration_downgrades_and_reapplies_cleanly(
         assert added <= columns[table]
 
     run_alembic(database_url, "0029_mcp_oauth", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables
+    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES
     for table, added in PAPER_COLUMNS.items():
         assert asyncio.run(_columns(database_url, table)) == columns[table] - added
 
     run_alembic(database_url, "head")
     for table in PAPER_COLUMNS:
         assert asyncio.run(_columns(database_url, table)) == columns[table]
+
+
+def test_starting_points_migration_downgrades_and_reapplies_cleanly(
+    isolated_database: str,
+) -> None:
+    """The Starting points migration adds ``starting_points`` and nothing else."""
+    database_url = isolated_database
+    tables = asyncio.run(_tables(database_url))
+    assert "starting_points" in tables
+
+    run_alembic(database_url, "0030_paper_digests", downgrade=True)
+    assert asyncio.run(_tables(database_url)) == tables - {"starting_points"}
+
+    run_alembic(database_url, "head")
+    assert asyncio.run(_tables(database_url)) == tables

@@ -132,6 +132,9 @@ class FeatureFlag(StrEnum):
     # why, model-grading it against the Grading key, and the one follow-up.
     # Launched for every learner.
     EXPLAIN_CHECKS = "explain_checks"
+    # Starting point (docs/prds/starting-point.md): the "Check what you know"
+    # questions on New path and their routes. Dark: off, on for admins.
+    STARTING_POINT = "starting_point"
 
 
 # Code defaults per flag. Every FeatureFlag member gets an entry here; a flag
@@ -180,6 +183,8 @@ FLAG_DEFAULTS: dict[FeatureFlag, bool] = {
     # FEATURE_FLAG_DEFAULTS=explain_checks:off is the kill switch, for learners
     # and admins alike.
     FeatureFlag.EXPLAIN_CHECKS: True,
+    # Off: dark until launched; admins dogfood it via ADMIN_DEFAULT_FLAGS.
+    FeatureFlag.STARTING_POINT: False,
 }
 
 
@@ -210,6 +215,7 @@ ADMIN_DEFAULT_FLAGS: frozenset[FeatureFlag] = frozenset(
         FeatureFlag.MCP,
         FeatureFlag.MATERIAL,
         FeatureFlag.EXPLAIN_CHECKS,
+        FeatureFlag.STARTING_POINT,
     }
 )
 

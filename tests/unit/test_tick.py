@@ -8,7 +8,7 @@ from aleph.jobs.tick import run_steps
 
 
 @pytest.mark.anyio
-async def test_main_runs_reminders_before_beats(monkeypatch):
+async def test_main_runs_reminders_then_beats_then_the_purge(monkeypatch):
     from aleph.jobs import tick
 
     calls = []
@@ -22,9 +22,15 @@ async def test_main_runs_reminders_before_beats(monkeypatch):
         return {}
 
     monkeypatch.setattr(tick.notification_service, "reminders", reminders)
+
+    async def purge():
+        calls.append("starting_points")
+        return {}
+
     monkeypatch.setattr(tick, "run_beats", beats)
+    monkeypatch.setattr(tick.starting_point_service, "purge", purge)
     assert await tick.main() == 0
-    assert calls == ["reminders", "beats"]
+    assert calls == ["reminders", "beats", "starting_points"]
 
 
 @pytest.mark.anyio

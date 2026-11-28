@@ -69,6 +69,9 @@ class ReasoningDeps:
     misconceptions: tuple[str, ...]
     reasoning: str
     follow_up: FollowUp | None = None
+    # False for a Starting point (docs/tdds/starting-point.md D5): it measures
+    # and does not teach, so the first round asks no follow-up question.
+    ask_follow_up: bool = True
 
     @property
     def outcome(self) -> Outcome:
@@ -115,6 +118,11 @@ _FIRST_ROUND_RULES = (
     "`follow_up_question` empty."
 )
 
+NO_FOLLOW_UP_RULES = (
+    "Leave `follow_up_question` empty: this question only measures what the "
+    "learner already knows, so there is no follow-up."
+)
+
 _FOLLOW_UP_ROUND_RULES = (
     "This is the learner's answer to your follow-up question. Judge the original "
     "reasoning and this answer together: a point counts as covered if either "
@@ -141,7 +149,9 @@ def build_reasoning_prompt(deps: ReasoningDeps) -> str:
         f"<{REASONING_BLOCK}>\n{reasoning}\n</{REASONING_BLOCK}>",
     ]
     if deps.follow_up is None:
-        sections.append(_FIRST_ROUND_RULES)
+        sections.append(
+            _FIRST_ROUND_RULES if deps.ask_follow_up else NO_FOLLOW_UP_RULES
+        )
     else:
         answer = neutralize_delimiters(deps.follow_up.answer, FOLLOW_UP_BLOCK)
         sections.append(f"Your follow-up question: {deps.follow_up.question}")
@@ -180,7 +190,7 @@ def validate_assessment(
             "three sentences."
         )
     question = assessment.follow_up_question.strip()
-    if deps.follow_up is not None:
+    if deps.follow_up is not None or not deps.ask_follow_up:
         if question:
             raise ModelRetry("Leave follow_up_question empty on this round.")
         return assessment
