@@ -151,6 +151,11 @@ async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_managemen
             direct_list = await script.get("/api/v1/paths", headers=bearer)
             keys = await script.get(KEYS, headers=bearer)
             mint = await script.post(KEYS, json={"name": "x"}, headers=bearer)
+            consent = await script.post(
+                "/api/v1/oauth/consent",
+                json={"id": "any", "approve": True},
+                headers={**bearer, **ORIGIN},
+            )
         # The learner's own web session sees both paths.
         web = (await client.get("/api/v1/paths")).json()["paths"]
 
@@ -166,6 +171,9 @@ async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_managemen
     assert {p["id"] for p in web} == {mcp_id, direct_id}
     # Key management stays browser-session only, for every key.
     assert (keys.status_code, mint.status_code) == (403, 403)
+    # So does approving an OAuth connection: a key never grants itself another.
+    assert consent.status_code == 403
+    assert consent.json()["error"]["details"] == {"reason": "browser_session_required"}
     # The ``mcp`` flag is the kill switch for direct use as well.
     assert killed.status_code == 401
 
