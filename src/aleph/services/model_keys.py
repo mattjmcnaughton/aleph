@@ -1,12 +1,14 @@
 """Per-user OpenRouter keys (docs/model-keys.md), mirroring accanto's TDD 24.
 
-While a learner's ``model_keys`` flag is on (dark: off for everyone, admins too), every
-model call made for them (paths, lessons, the Tutor, shaping, Quick check
-Reasonings, path drafts, Beats and the Learning summary) runs on their own key:
-one they pasted in Settings, or one an operator provisioned with a spend limit
-(``python -m aleph.jobs.model_keys``). Without one those calls fail rather than
-fall back to the shared ``OPENROUTER_API_KEY``. With the flag off nothing
-changes: the shared key pays, as before.
+Every model call made for a learner (paths, lessons, the Tutor, shaping, Quick
+check Reasonings, path drafts, Starting points, Beats and the Learning summary)
+runs on their own key: one they pasted in Settings, or one an operator
+provisioned with a spend limit (``python -m aleph.jobs.model_keys``). There is
+no shared key. Routes that start AI work call :func:`require_key` first, so a
+learner without a usable key gets ``409 model_key_required`` (the client's
+"add your key" prompt) before anything starts; background work checks
+:func:`has_usable_key` and skips; and :func:`resolve_for_user` raises
+:class:`ModelKeyRequiredError` as the last line of defence.
 
 The key is Fernet ciphertext at rest under ``MODEL_KEY_ENCRYPTION_KEY``,
 decrypted only to build a model or read its spend, held as ``SecretStr``, and
@@ -25,14 +27,14 @@ from fastapi import HTTPException
 from pydantic import SecretStr
 from sqlalchemy import func, select
 
-from aleph.config import STUB_MODEL_ID
+from aleph.config import MODEL_SLOTS, STUB_MODEL_ID
 from aleph.config import settings as global_settings
 from aleph.db import new_session
 from aleph.models import User
 from aleph.repositories.model_keys import ModelKeyRepository
 from aleph.repositories.users import UserRepository
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.openrouter import (
+    KEY_REQUIRED_MESSAGE,
     ModelKeyRequiredError,
     resolve_model,
     use_model_key,
@@ -58,12 +60,6 @@ PREFIX = "sk-or-"
 # default, chosen by Matt on 2026-11-28).
 DEFAULT_LIMIT_USD = Decimal(10)
 DEFAULT_RESET = "monthly"
-
-# What a model call runs on: a learner's key, an error to raise instead, or
-# None for the shared key (``services/openrouter.use_model_key``).
-type Binding = SecretStr | ModelKeyRequiredError | None
-
-KEY_REQUIRED_MESSAGE = "Add your OpenRouter key in Settings to use Aleph's AI."
 
 
 class ModelKeyError(HTTPException):
@@ -105,38 +101,53 @@ def _decrypt(row: UserModelKey, config: Settings) -> SecretStr | None:
         return None
 
 
-async def enabled_for(
-    session: AsyncSession, user: User, config: Settings = global_settings
-) -> bool:
-    flags = await FeatureFlagService(session, config=config).resolve_for_user(user)
-    return flags.get(FeatureFlag.MODEL_KEYS, False)
+def available(config: Settings = global_settings) -> bool:
+    """Whether keys can be stored: ``MODEL_KEY_ENCRYPTION_KEY`` is a Fernet key."""
+    try:
+        _cipher(config)
+    except ModelKeyError:
+        return False
+    return True
 
 
-async def binding_for(
+async def usable_key(
     session: AsyncSession, user_id: uuid.UUID, config: Settings = global_settings
-) -> Binding:
-    """Whose key a model call for ``user_id`` runs on (see the module docstring).
-
-    Wrap the model's construction in ``use_model_key(binding)``.
-    """
-    user = await session.get(User, user_id)
-    if user is None or not await enabled_for(session, user, config):
-        return None
+) -> SecretStr | None:
+    """The learner's key in the clear, or None when they have none it can read."""
     row = await ModelKeyRepository(session).get(user_id)
     if row is None:
-        return ModelKeyRequiredError(KEY_REQUIRED_MESSAGE)
+        return None
     key = _decrypt(row, config)
     if key is None:
         logger.warning("model_key_unreadable")
-        return ModelKeyRequiredError(
-            "Your saved OpenRouter key can no longer be read. Paste it again in "
-            "Settings."
-        )
     return key
+
+
+def keys_needed(config: Settings = global_settings) -> bool:
+    """Whether model calls bill anyone: false only when every slot is the stub."""
+    return any(getattr(config, slot) != STUB_MODEL_ID for slot in MODEL_SLOTS)
+
+
+async def has_usable_key(
+    session: AsyncSession, user_id: uuid.UUID, config: Settings = global_settings
+) -> bool:
+    """Whether AI work for ``user_id`` can run (always, on the stub)."""
+    if not keys_needed(config):
+        return True
+    return await usable_key(session, user_id, config) is not None
+
+
+async def require_key(
+    session: AsyncSession, user: User, config: Settings = global_settings
+) -> None:
+    """Refuse AI work up front: ``409 model_key_required`` without a usable key."""
+    if not await has_usable_key(session, user.id, config):
+        raise ModelKeyError("model_key_required", KEY_REQUIRED_MESSAGE, 409)
 
 
 def view(row: UserModelKey | None) -> dict[str, Any]:
     return {
+        "available": available(),
         "source": row.source if row else None,
         "hint": row.hint if row else None,
         "limit_usd": None if row is None or row.limit_usd is None else row.limit_usd,
@@ -367,12 +378,14 @@ async def resolve_for_user(
 
     Only the real OpenRouter resolver needs a key: the stub and a test's
     injected resolver bill nobody, so they skip the lookup. Raises
-    :class:`ModelKeyRequiredError` when the learner's flag is on and they have
-    no usable key; every caller already treats a resolve error as a failed run.
+    :class:`ModelKeyRequiredError` when the learner has no usable key; every
+    caller already treats a resolve error as a failed run.
     """
-    binding: Binding = None
-    if resolve_fn is resolve_model and model_id != STUB_MODEL_ID:
-        async with session_factory() as session:
-            binding = await binding_for(session, user_id, config)
-    with use_model_key(binding):
+    if resolve_fn is not resolve_model or model_id == STUB_MODEL_ID:
+        return resolve_fn(model_id)
+    async with session_factory() as session:
+        key = await usable_key(session, user_id, config)
+    if key is None:
+        raise ModelKeyRequiredError(KEY_REQUIRED_MESSAGE)
+    with use_model_key(key):
         return resolve_fn(model_id)

@@ -1,6 +1,6 @@
 """The learner's OpenRouter key (docs/model-keys.md): read, save, remove, spend.
 
-Behind the ``model_keys`` flag (off -> ``404``). **Browser session only**, like
+**Browser session only**, like
 API keys: any ``Authorization`` header is ``403 browser_session_required``, so
 no API key, MCP client or script can read or set a model key. The key is
 accepted once and never returned; reads show its last four characters.
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002
 
 from aleph.db import get_session
@@ -24,9 +24,13 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def require_model_keys_enabled(user: CurrentUser, session: Session) -> None:
-    if not await model_keys.enabled_for(session, user):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
+async def require_model_key(user: CurrentUser, session: Session) -> None:
+    """Mount on every route that starts AI work: ``409 model_key_required``
+    when the learner has no usable key, before anything starts."""
+    await model_keys.require_key(session, user)
+
+
+ModelKeyRequired = Depends(require_model_key)
 
 
 router = APIRouter(
@@ -34,7 +38,7 @@ router = APIRouter(
     tags=["model-keys"],
     dependencies=[
         Depends(require_browser_session),
-        Depends(require_model_keys_enabled),
+        Depends(get_current_user),
     ],
 )
 

@@ -259,7 +259,8 @@ describe("Onboarding — /new", () => {
     window.history.pushState({}, "", "/");
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /new path/i }));
+    fireEvent.click(await screen.findByTestId("new-menu-button"));
+    fireEvent.click(screen.getByTestId("new-path-button"));
 
     await screen.findByRole("heading", { name: /what do you want to learn/i });
   });

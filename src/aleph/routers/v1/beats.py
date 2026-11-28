@@ -10,14 +10,6 @@ envelope). All addressing is by UUID; another learner's Beat or Brief reads as
 once by the shared ``OwnedBeat``/``OwnedBrief`` dependencies, the
 ``OwnedPath``/``OwnedLessonForDrafts`` precedent.
 
-**The flag gate.** Every route here hangs off ``require_analyst_enabled``,
-mounted **router-level** (TDD D12) so a future route added to this file
-inherits the gate by construction — the same posture ``tutor``/``shaping``/
-``streaks`` took. Off -> ``404`` for every route, before
-any work: ``get_current_user`` runs first (an anonymous request is ``401``
-before the flag is ever consulted), and the flag check itself does no I/O
-beyond resolving the caller's flags — no repository read, no drain, no spawn.
-
 Claims are awaited before returning a POST response; only the pipeline is
 spawned. The stock Beat cap may reject creation; the daily research cap leaves
 a new Beat idle when exhausted, but explicitly rejects a retry with 429.
@@ -66,9 +58,9 @@ from aleph.models import (  # noqa: TC001 - FastAPI resolves annotations.
     User,
 )
 from aleph.repositories import BeatRepository, BriefRepository
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.routers.v1.paths import validate_model_override
 from aleph.services.briefing import briefing_service
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.public_profiles import PublicProfileService
 from aleph.services.rate_limit import build_daily_rate_limiter
 
@@ -82,23 +74,6 @@ _CADENCE = "weekly"
 def _not_found() -> HTTPException:
     """A ``404`` rendered through the shared envelope as ``not_found``."""
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
-
-
-async def require_analyst_enabled(user: CurrentUser, session: Session) -> None:
-    """Hide the entire analyst surface unless the ``analyst`` flag resolves on.
-
-    Mounted as a **router-level** dependency (see the module docstring), so
-    every route in this file — present and future — inherits the gate by
-    construction (TDD D12's whole point). ``analyst`` followed the identical
-    ``tutor``/``shaping``/``streaks`` playbook and is now
-    launched too, which makes this gate a kill switch rather than a curtain:
-    off -> ``404`` for every route, before any work — ``get_current_user`` runs
-    first, so an anonymous request is already ``401`` before the flag is ever
-    consulted.
-    """
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.ANALYST, False):
-        raise _not_found()
 
 
 async def _owned_beat(beat_id: UUID, user: CurrentUser, session: Session) -> Beat:
@@ -128,7 +103,7 @@ OwnedBrief = Annotated[Brief, Depends(_owned_brief)]
 router = APIRouter(
     prefix="/api/v1",
     tags=["beats"],
-    dependencies=[Depends(require_analyst_enabled)],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -223,7 +198,9 @@ def _local_today(tz_offset_minutes: int) -> date:
 # --------------------------------------------------------------------------- #
 
 
-@router.post("/beats", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/beats", status_code=status.HTTP_202_ACCEPTED, dependencies=[ModelKeyRequired]
+)
 async def deploy_beat(
     body: DeployBeatRequest,
     user: CurrentUser,
@@ -333,10 +310,7 @@ async def set_beat_shared(
     body: SharedDTO, beat: OwnedBeat, user: CurrentUser, session: Session
 ) -> SharedDTO:
     """Show or hide this Beat on the owner's Public profile (Public profiles §4)."""
-    service = PublicProfileService(session)
-    if not await service.enabled_for(user):
-        raise _not_found()
-    await service.set_beat_shared(beat.id, shared=body.shared)
+    await PublicProfileService(session).set_beat_shared(beat.id, shared=body.shared)
     return SharedDTO(shared=body.shared)
 
 
@@ -354,7 +328,11 @@ async def delete_beat(beat: OwnedBeat, session: Session) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/beats/{beat_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/beats/{beat_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[ModelKeyRequired],
+)
 async def retry_beat(
     beat: OwnedBeat,
     user: CurrentUser,

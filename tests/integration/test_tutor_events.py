@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 @pytest.mark.anyio
 @pytest.mark.workflow("W9")
 async def test_a_settled_turn_emits_the_whole_lifecycle(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """Sent → conversation started → reply completed, all fully stamped.
 
@@ -117,7 +117,7 @@ async def test_a_settled_turn_emits_the_whole_lifecycle(
 
 @pytest.mark.anyio
 async def test_conversation_started_fires_once_per_path(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The row is created lazily on the first settled turn; the second reuses it."""
     configure_logging()
@@ -136,7 +136,7 @@ async def test_conversation_started_fires_once_per_path(
 
 @pytest.mark.anyio
 async def test_the_entry_mix_datum_rides_the_sent_event(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``source`` is what ``tutor_entry_mix.sql`` groups on (§7)."""
     configure_logging()
@@ -154,7 +154,7 @@ async def test_the_entry_mix_datum_rides_the_sent_event(
 
 @pytest.mark.anyio
 async def test_a_refused_send_never_became_a_turn(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """A pre-admission refusal emits nothing — it is not an asked question.
 
@@ -176,7 +176,7 @@ async def test_a_refused_send_never_became_a_turn(
 
 @pytest.mark.anyio
 async def test_a_rate_limited_send_never_became_a_turn(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The daily cap refuses pre-stream, so the capped ask is not a sent message.
 
@@ -201,7 +201,7 @@ async def test_a_rate_limited_send_never_became_a_turn(
 
 @pytest.mark.anyio
 async def test_a_send_refused_as_busy_emits_nothing_of_its_own(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """One reply in flight per conversation (D9): the 409'd send emits nothing.
 
@@ -244,7 +244,7 @@ async def test_a_send_refused_as_busy_emits_nothing_of_its_own(
 @pytest.mark.anyio
 @pytest.mark.workflow("W14")
 async def test_a_mid_stream_failure_still_completes_with_its_latency(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The failure fires the event too — that *is* the failure-rate metric.
 
@@ -279,7 +279,7 @@ async def test_a_mid_stream_failure_still_completes_with_its_latency(
 
 @pytest.mark.anyio
 async def test_a_refusal_resolves_as_a_success(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """An over-the-boundary ask, answered gracefully, is ``success`` (D5).
 
@@ -312,7 +312,6 @@ async def test_a_refusal_resolves_as_a_success(
 async def test_a_reply_that_never_produced_a_token_has_no_ttft(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    tutor_flag_enabled: None,
     capfire,
 ) -> None:
     """A hung provider times out with ``ttft_ms`` null, not zero.
@@ -402,7 +401,7 @@ async def test_a_stopped_reply_is_recorded_as_stopped_not_failed(
 @pytest.mark.anyio
 @pytest.mark.workflow("W12")
 async def test_a_posed_check_is_shown_and_then_answered(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``tutor_check_shown`` on the posed card, ``tutor_check_answered`` on the tap."""
     configure_logging()
@@ -444,7 +443,7 @@ async def test_a_posed_check_is_shown_and_then_answered(
 @pytest.mark.anyio
 @pytest.mark.workflow("W12")
 async def test_a_re_answer_re_emits_tagged_as_not_the_first(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The AL-240 decision, pinned: last-wins **and** an event per real write.
 

@@ -188,7 +188,8 @@ describe("Your paths switcher — /", () => {
     seedPath({ id: "p-one", topic: "TypeScript", level: "new_to_it", units: FRESH_PATH_UNITS });
     await gotoHome();
 
-    fireEvent.click(await screen.findByTestId("new-path-button"));
+    fireEvent.click(await screen.findByTestId("new-menu-button"));
+    fireEvent.click(screen.getByTestId("new-path-button"));
 
     expect(await screen.findByRole("heading", { name: /what do you want to learn/i })).toBeTruthy();
   });
@@ -327,11 +328,11 @@ describe("Your paths switcher — /", () => {
     const survivor = await findItem("p-one");
     expect(document.activeElement).toBe(within(survivor).getByTestId("path-delete-button"));
 
-    // Deleting the last row leaves no row to land on — the New path CTA takes it.
+    // Deleting the last row leaves no row to land on — the New menu takes it.
     fireEvent.click(within(survivor).getByTestId("path-delete-button"));
     fireEvent.click(await within(survivor).findByTestId("path-delete-confirm"));
     await screen.findByTestId("paths-empty");
-    expect(document.activeElement).toBe(screen.getByTestId("new-path-button"));
+    expect(document.activeElement).toBe(screen.getByTestId("new-menu-button"));
   });
 
   it("[AL-064] a path started in onboarding is on the list on the way back", async () => {
@@ -342,6 +343,7 @@ describe("Your paths switcher — /", () => {
     // The empty list is now cached, and fresh for `staleTime` (30s).
     await screen.findByTestId("paths-empty");
 
+    fireEvent.click(screen.getByTestId("new-menu-button"));
     fireEvent.click(screen.getByTestId("new-path-button"));
     fireEvent.click(await screen.findByRole("button", { name: "I'll fill in the form myself" }));
     const topic = await screen.findByRole("textbox", { name: /topic/i });

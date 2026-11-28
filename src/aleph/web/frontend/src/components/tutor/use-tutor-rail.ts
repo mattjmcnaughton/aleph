@@ -41,8 +41,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isModelKeyRequired } from "../../lib/api";
 import { sessionQueryOptions } from "../../lib/auth";
-import { useFeatureFlag } from "../../lib/feature-flags";
 import {
   type Conversation,
   type ConversationMessage,
@@ -59,9 +59,6 @@ import {
   isAbort,
   streamTutorReply,
 } from "../../lib/tutor-stream";
-
-/** The flag that gates the whole surface until AL-270 flips it (epic #82). */
-const TUTOR_FLAG = "tutor";
 
 /**
  * The one-tap asks, client-side and constant (PRD §5.3). They are a starting
@@ -106,6 +103,8 @@ export interface TutorRailState {
   streamingText: string;
   /** Learner-facing copy for the last failed reply, or null. */
   errorMessage: string | null;
+  /** The failed send was `409 model_key_required`: show the key prompt, not a retry. */
+  keyRequired: boolean;
 
   draft: string;
   setDraft: (value: string) => void;
@@ -170,11 +169,10 @@ export function useTutorRail({
   lessonReady,
 }: UseTutorRailOptions): TutorRailState {
   const queryClient = useQueryClient();
-  const flagOn = useFeatureFlag(TUTOR_FLAG);
-  // The same cached session the flag came from — one read, two answers (the
-  // house rule in `lib/auth.ts`: nobody respells the session query).
+  // The cached session (the house rule in `lib/auth.ts`: nobody respells the
+  // session query).
   const session = useQuery(sessionQueryOptions);
-  const enabled = flagOn && lessonReady && pathId !== null;
+  const enabled = lessonReady && pathId !== null;
 
   const [openState, setOpenState] = useState(false);
   const [draft, setDraft] = useState("");
@@ -185,6 +183,7 @@ export function useTutorRail({
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [keyRequired, setKeyRequired] = useState(false);
   const [confirmingNew, setConfirmingNew] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
   const [model, setModel] = useState("");
@@ -405,6 +404,7 @@ export function useTutorRail({
         // read the same to a learner, so they should leave the same thing behind.
         setDraft(question.content);
         setErrorMessage(failureCopy(error));
+        setKeyRequired(isModelKeyRequired(error));
         setStatus("failed");
       }
     },
@@ -456,6 +456,7 @@ export function useTutorRail({
     thinking: status === "streaming" && streamingText === "",
     streamingText,
     errorMessage,
+    keyRequired,
 
     draft,
     setDraft,

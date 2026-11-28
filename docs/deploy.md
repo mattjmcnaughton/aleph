@@ -83,18 +83,16 @@ in `fly.toml` `[env]` and is committed.
 | ------ | ------------------ | ------ |
 | `DATABASE_URL` | Neon pooled URL, rewritten as above. The default (`postgresql+asyncpg://localhost:5432/aleph`) points at nothing in production, so `release_command` and `/readyz` both fail without it. | [AL-101](https://github.com/mattjmcnaughton/aleph/issues/38) |
 | `SESSION_SECRET_KEY` | Signs the first-party session cookie. The dev default is published in this repo, so signing production cookies with it yields forgeable sessions — `_enforce_production_auth` in `config.py` rejects both an empty value and the dev default whenever `ENV=production`. | [AL-101](https://github.com/mattjmcnaughton/aleph/issues/38) |
-| `OPENROUTER_API_KEY` | Every outline and lesson model call (TDD §5.3/D4). Startup succeeds without it, but generation — the product — cannot run. | [AL-101](https://github.com/mattjmcnaughton/aleph/issues/38) |
 | `EXA_API_KEY` | Every Beat research run's retrieval step (Phase 6 TDD D6/§12). Startup succeeds without it, but research — the feature — cannot run: `services/lifecycle.py` leaves the loud `_UnconfiguredRetriever` bound in place of a live `ExaRetriever`, so a Beat's runs fail visibly (`research_state: failed`, retryable) rather than publishing an uncited Brief. | [AL-502](https://github.com/mattjmcnaughton/aleph/issues/166) |
 | `OIDC_ISSUER` | Auth0 tenant issuer used for OIDC discovery. Non-empty is enforced at startup under `ENV=production`. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 | `OIDC_CLIENT_ID` | Auth0 Regular Web Application client id. Non-empty is enforced at startup. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 | `OIDC_CLIENT_SECRET` | Auth0 Regular Web Application client secret. Non-empty is enforced at startup. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 
-Four of those seven (`SESSION_SECRET_KEY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+Four of those six (`SESSION_SECRET_KEY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET`) are **fail-fast**: a production boot missing any of them raises
-at startup rather than serving in a degraded state. `OPENROUTER_API_KEY` and
-`EXA_API_KEY` are the other shape — startup succeeds without either, and the
-gap surfaces later as a visible, retryable failure on the generation each one
-backs (`tests/unit/test_config_analyst.py` pins `EXA_API_KEY`'s no-crash-at-startup
+at startup rather than serving in a degraded state. `EXA_API_KEY` is the other
+shape — startup succeeds without it, and the gap surfaces later as a visible,
+retryable failure on the research it backs (`tests/unit/test_config_analyst.py` pins `EXA_API_KEY`'s no-crash-at-startup
 behavior).
 
 ### Optional
@@ -102,7 +100,7 @@ behavior).
 | Secret | Effect when unset | Set by |
 | ------ | ----------------- | ------ |
 | `LOGFIRE_TOKEN` | A clean no-op: `send_to_logfire="if-token-present"` creates no exporter and nothing dials the network. The app works; traces and product events (§9) are simply not exported, and the PRD §7 metric queries in [`queries/logfire/`](../queries/logfire) have nothing to read. | [AL-103](https://github.com/mattjmcnaughton/aleph/issues/40) |
-| `MODEL_KEY_ENCRYPTION_KEY` | Encrypts each learner's OpenRouter key ([model-keys.md](model-keys.md)). Unset: saving a key is `503 model_keys_unconfigured` and nothing else changes. Generate it with `uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`. Changing it makes every saved key unreadable. | Per-user model keys |
+| `MODEL_KEY_ENCRYPTION_KEY` | Encrypts each learner's OpenRouter key ([model-keys.md](model-keys.md)). **Needed for every AI feature**: there is no shared OpenRouter key, so while it is unset no learner key can be saved or read, saving is `503 model_keys_unconfigured`, and every AI route answers `409 model_key_required`. Startup does not need it. Generate it with `uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`. Changing it makes every saved key unreadable. | Per-user model keys |
 | `OPENROUTER_MANAGEMENT_KEY` | Unset: `python -m aleph.jobs.model_keys provision`/`revoke` fail with `management_key_unconfigured`; nothing else reads it. Needed only where that command runs. | Per-user model keys |
 | `ALLOWED_EMAILS` | Comma-separated emails, beside `ADMIN_EMAIL_DOMAINS`, whose first sign-in creates an account ([access-requests.md](access-requests.md)). Unset: only admin-domain emails get new accounts; everyone else is sent to Request access. Existing accounts are never checked. A secret because it lists people's emails. | Request access |
 
@@ -172,8 +170,7 @@ flyctl secrets set -a aleph-prod-mattjmcnaughton \
   SESSION_SECRET_KEY='<random value above>' \
   OIDC_ISSUER='https://<tenant>.auth0.com/' \
   OIDC_CLIENT_ID='<Auth0 Regular Web Application client ID>' \
-  OIDC_CLIENT_SECRET='<Auth0 Regular Web Application client secret>' \
-  OPENROUTER_API_KEY='<OpenRouter API key>'
+  OIDC_CLIENT_SECRET='<Auth0 Regular Web Application client secret>'
 
 # Optional — trace + product-event export (AL-103).
 flyctl secrets set -a aleph-prod-mattjmcnaughton LOGFIRE_TOKEN='<Logfire write token>'
@@ -414,86 +411,6 @@ pnpm exec semantic-release --dry-run --no-ci \
   --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator
 ```
 
-## Launching a flagged phase (AL-270 / AL-370)
-
-Phases 2 and 2B both merged and deployed **dark**: the code went to production
-while the routes answered `404` and the surface did not render for anyone whose
-`tutor` / `shaping` flag resolved off. Launch is therefore not a deploy of new
-code — it is one committed configuration change.
-
-> **Both are now launched, by flipping their code defaults on** (AL-270, AL-370)
-> rather than by setting the environment variable — so `fly.toml` says nothing
-> about either key, and a laptop, a CI run and production all resolve them the
-> same way with no configuration. That is the intended end state for a launched
-> phase: the env var is the *override*, not the statement of what is live.
-> **Phase 5's `streaks` launched the same way.** The retired Phase 3 flashcard
-> flag also followed this process while that feature existed. **Phase 6's `analyst`
-> (AL-570) has now launched the same way too** — the highest-per-run-cost
-> feature in the product spent its whole build-out behind the same posture
-> `tutor`/`shaping` did pre-launch, `ADMIN_DEFAULT_FLAGS` forcing it on for
-> admins only while every other learner saw `404`.
->
-> This section stays the reference for the lever itself, now read mainly for
-> **turning a launched flag off** (the kill switch below) and for the next
-> phase after this one that ships dark.
-
-This section is the whole of it; the ship
-tickets ([AL-270](https://github.com/mattjmcnaughton/aleph/issues/97) for the
-tutor, [AL-370](https://github.com/mattjmcnaughton/aleph/issues/127) for
-shaping) add the pre-flip dogfooding and the PRD §12 release-criteria walk.
-
-**The lever.** Flags are defined in code (`services/feature_flags.py`); the
-global default is overridden by the `FEATURE_FLAG_DEFAULTS` environment
-variable — a comma-separated list of `key:on` / `key:off` entries — which lives
-in [`fly.toml`](../fly.toml) `[env]`, committed and non-secret like the rest of
-that block. Resolution order and the full semantics are in
-[api.md § Feature flags](api.md#feature-flags-admin-apiv1admin-al-203).
-
-**Launching a dark phase.** Flip its entry in `FLAG_DEFAULTS`
-(`services/feature_flags.py`) from `False` to `True`. That is the launch: it
-reaches production *and* every developer's laptop and every CI run at once, which
-is why it beats setting the env var — one statement of what is live, not two.
-`tutor`, `shaping`, `streaks`, and `analyst` were launched this way;
-`public_profiles` shipped with its default already on (nothing is public until
-a learner opts in), and `public_profiles:off` is its kill switch. The retired
-flashcard flag is no longer registered.
-
-Use the `fly.toml` env var instead only when the flip must be **reversible
-without a code deploy** — a staged rollout you expect to roll back, or an early
-open of a flag still under construction:
-
-1. Edit `fly.toml` `[env]`, adding the key alongside anything already there:
-
-   ```toml
-   [env]
-     FEATURE_FLAG_DEFAULTS = 'shaping:on'
-   ```
-
-2. Commit it as a **`fix`** (`fix(config): launch shaping`) — `chore`/`docs`
-   cut no release and therefore never deploy (see *Ongoing CD* above). No code
-   change, no migration, no image rebuild beyond the ordinary release.
-3. Wait for the release job's `deploy` step, then verify as a **non-admin**
-   account (the realm's `dev` user in staging, a real learner account in
-   production): `GET /api/v1/auth/session` carries `user.feature_flags.shaping =
-   true`, and the shaping mark is on a `ready` path's view.
-
-**What `shaping:on` makes visible.** The whole Phase 2B surface, for every
-learner: the shaping rail on the path view (its floating mark, its own
-conversation, the four suggestions), the six shaping routes — the conversation
-read/send/clear, `POST /messages/{id}/apply-proposal`, `POST /changes/{id}/undo`
-and `GET /paths/{id}/changes` — stop answering `404`, and Apply becomes reachable,
-which is the only write path into path structure outside generation. Learners with
-no `ready` path see nothing new (sending is `409` until the outline exists).
-Nothing about the in-lesson tutor changes: the keys are independent, and the two
-can be flipped or killed separately.
-
-**Turning it off again** is the same edit with `shaping:off` and one more
-release. Note the asymmetry that makes it a real kill switch: an **explicit**
-entry beats the admin baseline, so `shaping:off` reaches admins too (silence is
-what leaves admins on). An admin who still needs to dogfood takes a per-user
-override — `PUT /api/v1/admin/feature-flags/shaping/users/{user_id}` — which
-wins over everything.
-
 ## Logfire saved queries (import checklist)
 
 [`queries/logfire/`](../queries/logfire) is the source of truth for the PRD §7
@@ -602,19 +519,14 @@ headers, that the response is `Transfer-Encoding: chunked` with **no**
 `Content-Length` (the signature of a buffered whole-body response), and that a
 well-formed SSE frame arrived.
 
-The stack ships **no** `OPENROUTER_API_KEY` (the smoke must never spend money) and
-`ENV=production` forbids the deterministic stub, so the model call fails at once and
-the frame that arrives is `event: error`. That a terminal failure still reaches the
+There is no shared OpenRouter key, so the smoke seeds its learner a **fake**
+own key (encrypted under a throwaway `MODEL_KEY_ENCRYPTION_KEY` in
+`docker-compose.yml`). `ENV=production` forbids the deterministic stub, so the
+send is admitted, OpenRouter rejects the fake key (nothing is spent) and the
+frame that arrives is `event: error`. That a terminal failure still reaches the
 learner *as a stream event* is exactly TDD §5.6's promise — never a dead stream — so
 it is a sound thing to assert; the check is written against the frame's shape, not
 its contents, so it keeps holding if the stack ever gains a real model.
-
-The smoke also sets `FEATURE_FLAG_DEFAULTS=tutor:on`, because Phase 2 ships dark and
-the tutor routes answer `404` while the `tutor` flag is off. That is the switch in
-front of the production configuration, not part of it — the same lever AL-270 pulls
-at launch (see [Launching a flagged phase](#launching-a-flagged-phase-al-270--al-370)).
-`shaping` is deliberately left off there: the one authenticated check is a tutor turn,
-and the transport it proves is the same stream both rails use.
 
 Both `migrate` and `app` boot with `ENV=production` (a shared YAML anchor, so they
 cannot drift), which arms the config guards — no `stub` model, real auth secrets
@@ -818,10 +730,8 @@ separate human/operations gates; fake CLI tests are not that acceptance.
 | Release fails on migrate / `Connect call failed` | Neon cold start (the retry budget is `ALEPH_MIGRATE_ATTEMPTS`), wrong host/password, or secrets still **Staged** on a first deploy — use `--skip-release-command`, then a full deploy. |
 | `fly secrets deploy`: no machines available | Expected before the first Machine-creating deploy. See §3. |
 | Login redirects to `http://` and fails | The proxy headers flags in the image `CMD` were lost, or `SESSION_COOKIE_SECURE` is not `true`. |
-| Path creation returns 503 | `OPENROUTER_API_KEY` unset — the rest of the app is unaffected. |
-| A tutor reply ends in `event: error` with `code: upstream_error` | The model call failed upstream — most often `OPENROUTER_API_KEY` unset or rejected (this is the *expected* outcome in the Compose smoke). Nothing is persisted, so the learner can simply ask again. |
-| The tutor's routes all answer `404` for a real account | The `tutor` flag resolves off for that caller. Check `FEATURE_FLAG_DEFAULTS`, the account's per-user override, and whether the email domain is in `ADMIN_EMAIL_DOMAINS`. |
-| The shaping routes all answer `404`, or the path view shows no shaping mark | The `shaping` flag resolves off for that caller — the same three checks, on its own key (the two flags are independent). Since AL-370 this should not happen for anyone: `fly.toml` sets `shaping:on`, so suspect a per-user override (which beats it) or an edited `FEATURE_FLAG_DEFAULTS`. See [Launching a flagged phase](#launching-a-flagged-phase-al-270--al-370). |
+| AI routes answer `409 model_key_required` | The learner has no OpenRouter key Aleph can read: none saved, or `MODEL_KEY_ENCRYPTION_KEY` unset or changed. They add one in Settings → AI key ([model-keys.md](model-keys.md)). |
+| A tutor reply ends in `event: error` with `code: upstream_error` | The model call failed upstream — most often the learner's OpenRouter key was rejected or ran out of its spend limit (a fake key is the *expected* outcome in the Compose smoke). Nothing is persisted, so the learner can simply ask again. |
 | Sending a shaping message returns `409 conflict` | The path is not `ready` — there is no structure to shape yet. Reading the thread and the Change history still works. |
 | Apply or Undo returns `409` with a `details.reason` | Expected, first-class UX rather than an error: the reason names which rule fired (stale proposal, `not_latest`, `engaged`, `target_generating` …). The table of reasons is in [api.md](api.md), under *Shaping → Apply, Undo & the Change history*. |
 | Cert stuck / invalid | `fly certs check <domain>`; DNS matches `fly certs setup`; ownership TXT if behind a proxy. |

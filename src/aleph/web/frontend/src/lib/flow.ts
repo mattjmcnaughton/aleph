@@ -16,10 +16,6 @@ import { useSyncExternalStore } from "react";
 import type { PathSummary } from "./api";
 import { eligiblePaths, pickNext } from "./flow-order";
 
-/** The flag that gates the whole surface (D10) — read with `useFeatureFlag`.
- *  Client-only: there is no route to gate `404`, unlike every flag before it. */
-export const FLOW_FLAG = "flow";
-
 /** The one sessionStorage key (D4), versioned so a future shape change can
  *  refuse to read an old record rather than guess at it. */
 export const FLOW_STORAGE_KEY = "aleph.flow.v1";

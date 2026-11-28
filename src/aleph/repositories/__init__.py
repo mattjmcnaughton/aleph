@@ -22,7 +22,6 @@ from aleph.repositories.conversations import (
     OwnedShapingMessage,
     ThreadMessage,
 )
-from aleph.repositories.feature_flags import FeatureFlagRepository
 from aleph.repositories.lesson_visuals import LessonVisualRepository
 from aleph.repositories.lessons import (
     CompletionDay,
@@ -47,7 +46,6 @@ __all__ = [
     "ChangeRepository",
     "CompletionDay",
     "ConversationRepository",
-    "FeatureFlagRepository",
     "LessonAnswer",
     "LessonDigestRow",
     "LessonOutlineRow",

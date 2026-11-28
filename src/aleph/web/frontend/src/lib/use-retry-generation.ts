@@ -8,7 +8,7 @@
 // three surfaces don't each re-derive it.
 
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { isRateLimited } from "./api";
+import { isModelKeyRequired, isRateLimited } from "./api";
 
 export interface UseRetryGenerationOptions {
   /** Fires the retry/regenerate POST for one id (e.g. `retryPath`, `generateLesson`). */
@@ -24,6 +24,8 @@ export interface RetryGeneration {
   retrying: boolean;
   /** The retry hit the daily cap (`429`) — surface the daily-cap notice. */
   rateLimited: boolean;
+  /** The learner has no OpenRouter key (`409 model_key_required`) — show `ModelKeyPrompt`. */
+  keyRequired: boolean;
   /** The retry failed for any other reason — surface a generic notice. */
   errored: boolean;
   /** Clear the mutation state (e.g. when the learner edits/leaves the surface). */
@@ -42,11 +44,13 @@ export function useRetryGeneration({
     onSuccess: (_result, id) => queryClient.resetQueries({ queryKey: queryKey(id) }),
   });
   const rateLimited = mutation.isError && isRateLimited(mutation.error);
+  const keyRequired = mutation.isError && isModelKeyRequired(mutation.error);
   return {
     retry: (id) => mutation.mutate(id),
     retrying: mutation.isPending,
     rateLimited,
-    errored: mutation.isError && !rateLimited,
+    keyRequired,
+    errored: mutation.isError && !rateLimited && !keyRequired,
     reset: () => mutation.reset(),
   };
 }

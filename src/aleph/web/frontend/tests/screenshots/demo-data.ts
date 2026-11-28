@@ -18,7 +18,6 @@ export const demoUser = {
   display_name: "Maya Chen",
   username: "maya",
   email: "maya@example.com",
-  feature_flags: { tutor: true, shaping: true, streaks: true, analyst: true, flow: true },
 };
 
 function isoDay(offsetDays: number): string {

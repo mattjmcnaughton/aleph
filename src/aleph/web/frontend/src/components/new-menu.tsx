@@ -8,10 +8,9 @@
 // collapsed. This is the GitHub-style menu both now hang off: one control, top
 // right, that asks *what kind of thing* rather than assuming.
 //
-// **A menu only when there is a choice.** With the `analyst` flag off there is
-// exactly one kind of thing to start, and a dropdown holding a single item is
-// strictly worse than the button it replaced — a tap that reveals one option is
-// a tap that bought nothing. So a one-item menu renders as the plain primary
+// **A menu only when there is a choice.** With exactly one kind of thing to
+// start, a dropdown holding a single item is strictly worse than the button it
+// replaced — a tap that reveals one option is a tap that bought nothing. So a one-item menu renders as the plain primary
 // button it has always been, with that item's own label and testid. The branch
 // lives here rather than at the call site so home never has to know which shape
 // it got.

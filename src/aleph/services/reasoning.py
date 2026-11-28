@@ -87,9 +87,10 @@ class ReasoningView:
     follow_up: FollowUpView | None
 
 
-def asks_reasoning(quick_check: QuickCheck, *, enabled: bool) -> bool:
-    """Whether this Quick check asks for a Reasoning (flag on and a key exists)."""
-    return enabled and quick_check.grading_key is not None
+def asks_reasoning(quick_check: QuickCheck, *, can_grade: bool) -> bool:
+    """Whether this Quick check asks for a Reasoning: it has a Grading key and
+    the learner has a model key to grade it with."""
+    return can_grade and quick_check.grading_key is not None
 
 
 def follow_up_question(reasoning: Reasoning) -> str | None:

@@ -11,12 +11,11 @@ deterministic test model (``services/stub_model.py``, §12).
 It also preserves the layering rule: agents bind no model, so the binding lives
 here in ``services/`` (which may import config), never in ``agents/``.
 
-**Whose key pays (docs/model-keys.md).** A model is built with the key bound by
-:func:`use_model_key` in the current context, or with the shared
-``OPENROUTER_API_KEY`` when nothing is bound. ``services/model_keys.py`` binds
-a learner's own key around each model call when their ``model_keys`` flag is
-on, or binds a :class:`ModelKeyRequiredError` when they have none, so the call
-fails instead of silently billing the shared key. The stub never needs a key.
+**Whose key pays (docs/model-keys.md).** A model is built only with the learner key
+bound by :func:`use_model_key` in the current context; there is no shared key.
+``services/model_keys.py`` binds the learner's key around each model call, and
+building a model with nothing bound raises :class:`ModelKeyRequiredError`. The
+stub never needs a key.
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ from typing import TYPE_CHECKING
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 
-from aleph.config import STUB_MODEL_ID, settings
+from aleph.config import STUB_MODEL_ID
 from aleph.services.stub_model import build_stub_model
 
 if TYPE_CHECKING:
@@ -46,23 +45,20 @@ _MAX_CACHED = 64
 
 
 class ModelKeyRequiredError(Exception):
-    """This learner's model calls need their own key and none can be used.
+    """A model call has no learner key to run on.
 
     The message is safe to show: it never carries a key.
     """
 
 
-# The key the current context's model calls run on: a learner's key, an error
-# to raise instead of running, or ``None`` for the shared key.
-_bound_key: ContextVar[SecretStr | ModelKeyRequiredError | None] = ContextVar(
-    "model_key", default=None
-)
+KEY_REQUIRED_MESSAGE = "Add your OpenRouter key in Settings → AI key to use Aleph's AI."
+
+# The learner key the current context's model calls run on, or ``None``.
+_bound_key: ContextVar[SecretStr | None] = ContextVar("model_key", default=None)
 
 
 @contextlib.contextmanager
-def use_model_key(
-    key: SecretStr | ModelKeyRequiredError | None,
-) -> Iterator[None]:
+def use_model_key(key: SecretStr | None) -> Iterator[None]:
     """Build models inside this block with ``key`` (see the module docstring)."""
     token = _bound_key.set(key)
     try:
@@ -73,9 +69,9 @@ def use_model_key(
 
 def _api_key() -> str:
     bound = _bound_key.get()
-    if isinstance(bound, ModelKeyRequiredError):
-        raise bound
-    return settings.openrouter_api_key if bound is None else bound.get_secret_value()
+    if bound is None:
+        raise ModelKeyRequiredError(KEY_REQUIRED_MESSAGE)
+    return bound.get_secret_value()
 
 
 # Display names for the admin model picker (§5.3). Ids outside this map fall back
@@ -100,7 +96,8 @@ def build_openrouter_model(model_name: str) -> OpenAIChatModel:
 
     Constructing the model performs no network I/O; the request happens when an
     agent runs. Callers gate on configuration (an API key) before running. The
-    key is the one bound by :func:`use_model_key`, else the shared key.
+    key is the one bound by :func:`use_model_key`; with none bound this raises
+    :class:`ModelKeyRequiredError`.
     """
     api_key = _api_key()
     key = (model_name, hashlib.sha256(api_key.encode()).hexdigest())

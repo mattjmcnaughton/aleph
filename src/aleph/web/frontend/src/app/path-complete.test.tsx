@@ -1,9 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
 import { localDaySpan } from "../components/path-complete";
-import { learnerUser } from "../mocks/handlers";
+import { API_V1_BASE, type PathUnit } from "../lib/api";
 import { seedLesson } from "../mocks/lessons";
 import { seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -23,16 +22,6 @@ import { App } from "./app";
 const PATH_ID = "pc000000-0000-4000-8000-000000000001";
 const FIRST_LESSON = "lc000000-0000-4000-8000-000000000001";
 const LAST_LESSON = "lc000000-0000-4000-8000-000000000002";
-
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
 
 function units(first: "available" | "complete", last: "locked" | "available" | "complete") {
   return [
@@ -198,7 +187,7 @@ describe("Finishing a path — the completion card (AL-420)", () => {
     expect(stats.textContent).toContain("Days");
   });
 
-  it("[AL-420] the doors carry the path's Topic, and the Beat door follows its flag", async () => {
+  it("[AL-420] the doors carry the path's Topic", async () => {
     seedNearlyDone();
     await gotoLesson(LAST_LESSON);
     await markComplete();
@@ -207,13 +196,9 @@ describe("Finishing a path — the completion card (AL-420)", () => {
     // generated from (CONTEXT.md).
     const deeper = screen.getByTestId("path-complete-deeper");
     expect(deeper.getAttribute("href")).toContain("topic=Rust");
-    // The default fake learner ships `analyst: false`, so there is no Beat to
-    // deploy and no door offering one — absent, not disabled.
-    expect(screen.queryByTestId("path-complete-beat")).toBeNull();
   });
 
-  it("[AL-420] with the analyst flag on, the Beat door appears beside it", async () => {
-    useAnalystSession();
+  it("[AL-420] the Beat door appears beside it", async () => {
     seedNearlyDone();
     await gotoLesson(LAST_LESSON);
     await markComplete();

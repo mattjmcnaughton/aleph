@@ -65,8 +65,8 @@ from aleph.repositories import (
     LessonRepository,
     PathRepository,
 )
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.services import path_import
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.generation import generation_orchestrator
 from aleph.services.material import (
     MaterialItem,
@@ -203,7 +203,9 @@ def _progress_dto(progress: PathGenerationProgress) -> PathProgressDTO:
     )
 
 
-@router.post("/paths", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/paths", status_code=status.HTTP_202_ACCEPTED, dependencies=[ModelKeyRequired]
+)
 async def create_path(
     body: CreatePathRequest, user: CurrentUser, session: Session
 ) -> CreatePathResponse:
@@ -262,16 +264,12 @@ async def _read_material(
 ) -> MaterialSnapshot | None:
     """Read the request's Material before any path exists (CONTEXT.md).
 
-    ``403`` when the ``material`` flag is off for this learner; ``422`` with a
-    coded reason per item when any item cannot be read, so the client can mark
-    the item; ``503`` when the reader itself is unavailable, which is an outage
-    and never an empty snapshot (Constitution §4).
+    ``422`` with a coded reason per item when any item cannot be read, so the
+    client can mark the item; ``503`` when the reader itself is unavailable,
+    which is an outage and never an empty snapshot (Constitution §4).
     """
     if not body.material or body.material_mode is None:
         return None
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.MATERIAL, False):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="material is not enabled")
     items = [
         MaterialItem(kind=item.kind, url=item.url, title=item.title, text=item.text)
         for item in body.material
@@ -534,18 +532,18 @@ async def set_path_shared(
 ) -> SharedDTO:
     """Show or hide this path on the owner's Public profile (TDD §4).
 
-    Ownership via ``OwnedPath`` (``404`` for another learner's path). Behind the
-    ``public_profiles`` flag for the caller; the Origin check guards a write
-    that publishes data (SR 5).
+    Ownership via ``OwnedPath`` (``404`` for another learner's path); the
+    Origin check guards a write that publishes data (SR 5).
     """
-    service = PublicProfileService(session)
-    if not await service.enabled_for(user):
-        raise _path_not_found()
-    await service.set_path_shared(path.id, shared=body.shared)
+    await PublicProfileService(session).set_path_shared(path.id, shared=body.shared)
     return SharedDTO(shared=body.shared)
 
 
-@router.post("/paths/{path_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/paths/{path_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[ModelKeyRequired],
+)
 async def retry_path(
     path: OwnedPath, user: CurrentUser, session: Session
 ) -> CreatePathResponse:

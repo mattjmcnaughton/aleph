@@ -6,8 +6,7 @@ once at creation, it never expires, and revoking stamps ``revoked_at`` (a
 repeat keeps the first stamp). A revoked key fails on its next request.
 
 **A hand-made key also calls the API directly**, as in accanto: sent to
-``/api/v1`` it acts as its owner, while the owner has the ``mcp`` flag (the
-kill switch). Key management stays browser-session only
+``/api/v1`` it acts as its owner. Key management stays browser-session only
 (``routers/v1/api_keys.py``). A **connection** token works only through the MCP
 server, the scope its learner approved: ``routers/mcp.py`` forwards each tool to
 ``/api/v1`` in-process and sets :data:`forwarding` around that call, and
@@ -29,7 +28,6 @@ from typing import TYPE_CHECKING
 
 from aleph.models import User
 from aleph.repositories.api_keys import ApiKeyRepository
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 
 if TYPE_CHECKING:
     import uuid
@@ -90,15 +88,9 @@ async def authenticate(
     """The account an unrevoked, unexpired key belongs to, else ``None``.
 
     ``direct`` is a request straight to ``/api/v1`` rather than one ``/mcp``
-    forwarded: only a hand-made key may make it, and only while its owner has
-    the ``mcp`` flag.
+    forwarded: only a hand-made key may make it.
     """
     key = await ApiKeyRepository(session).active_by_digest(digest(secret))
     if key is None or (direct and key.client_id is not None):
         return None
-    user = await session.get(User, key.user_id)
-    if user is not None and direct:
-        flags = await FeatureFlagService(session).resolve_for_user(user)
-        if not flags.get(FeatureFlag.MCP, False):
-            return None
-    return user
+    return await session.get(User, key.user_id)

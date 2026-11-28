@@ -67,7 +67,8 @@ from aleph.repositories import (
     QuickCheckRepository,
     ReasoningRepository,
 )
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
+from aleph.routers.v1.model_keys import ModelKeyRequired
+from aleph.services import model_keys
 from aleph.services.generation import generation_orchestrator
 from aleph.services.lesson_completion import complete_with_milestones
 from aleph.services.lessons_read import (
@@ -215,12 +216,6 @@ def _attempt_dto(view: AttemptResultView) -> AttemptResultDTO:
     )
 
 
-async def _reasoning_enabled(user: User, session: AsyncSession) -> bool:
-    """The ``explain_checks`` flag for this learner (asks for a Reasoning)."""
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    return flags.get(FeatureFlag.EXPLAIN_CHECKS, False)
-
-
 def _detail_response(view: LessonDetailView) -> LessonDetailResponse:
     """Translate the composed read-seam view to the wire DTO."""
     lesson = view.lesson
@@ -279,7 +274,7 @@ async def get_lesson(
         generation_orchestrator,
         lesson=lesson,
         user_id=user.id,
-        reasoning_enabled=await _reasoning_enabled(user, session),
+        can_grade=await model_keys.has_usable_key(session, user.id),
     )
     if view is None:
         raise _lesson_not_found()
@@ -295,7 +290,11 @@ async def get_lesson(
     return _detail_response(view)
 
 
-@router.post("/lessons/{lesson_id}/generate", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/lessons/{lesson_id}/generate",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[ModelKeyRequired],
+)
 async def generate_lesson(
     lesson: OwnedLesson, user: CurrentUser, session: Session
 ) -> GenerateLessonResponse:
@@ -375,7 +374,9 @@ async def attempt_lesson(
     if (
         created
         and reasoning_text
-        and asks_reasoning(quick_check, enabled=await _reasoning_enabled(user, session))
+        and asks_reasoning(
+            quick_check, can_grade=await model_keys.has_usable_key(session, user.id)
+        )
     ):
         reasoning = await ReasoningRepository(session).create(
             attempt_id=attempt_row.id, text=reasoning_text
@@ -420,7 +421,9 @@ async def attempt_lesson(
     )
 
 
-@router.post("/lessons/{lesson_id}/reasoning/follow-up")
+@router.post(
+    "/lessons/{lesson_id}/reasoning/follow-up", dependencies=[ModelKeyRequired]
+)
 async def answer_reasoning_follow_up(
     body: FollowUpAnswerRequest,
     lesson: OwnedLesson,
@@ -429,15 +432,12 @@ async def answer_reasoning_follow_up(
 ) -> AttemptResultDTO:
     """Answer the grader's one follow-up question and return the graded reveal.
 
-    ``404`` when ``explain_checks`` is off for this learner, as for any unknown
-    route. ``403`` on a locked lesson; ``409`` when there is nothing to answer
+    ``403`` on a locked lesson; ``409`` when there is nothing to answer
     yet — no Attempt, no Reasoning, or a Reasoning whose grading asked no
     follow-up. Only one answer is accepted: a repeat is ignored and returns the
     same reveal. Formative only — the Outcome of record and progress are
     untouched.
     """
-    if not await _reasoning_enabled(user, session):
-        raise _lesson_not_found()
     unlock_state = await lesson_unlock_state(
         session, path_id=lesson.path_id, lesson_id=lesson.id
     )

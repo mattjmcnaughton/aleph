@@ -29,6 +29,7 @@ from aleph.dtos.path_drafts import (
 )
 from aleph.errors import error_response
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.services.path_draft import PathDraftFailedError, path_draft_service
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -53,7 +54,9 @@ def _failed(request: Request, what: str) -> Response:
     )
 
 
-@router.post("/path-drafts", response_model=PathDraftDTO)
+@router.post(
+    "/path-drafts", response_model=PathDraftDTO, dependencies=[ModelKeyRequired]
+)
 async def create_path_draft(
     body: CreatePathDraftRequest, request: Request, user: CurrentUser, session: Session
 ) -> PathDraftDTO | Response:
@@ -71,7 +74,11 @@ async def create_path_draft(
     return PathDraftDTO.model_validate(draft.model_dump())
 
 
-@router.post("/path-drafts/questions", response_model=DraftQuestionsResponse)
+@router.post(
+    "/path-drafts/questions",
+    response_model=DraftQuestionsResponse,
+    dependencies=[ModelKeyRequired],
+)
 async def create_draft_questions(
     body: CreateDraftQuestionsRequest,
     request: Request,

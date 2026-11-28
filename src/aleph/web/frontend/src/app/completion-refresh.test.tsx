@@ -1,8 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
+import { API_V1_BASE, type PathUnit } from "../lib/api";
 import { seedLesson } from "../mocks/lessons";
 import { pathsListRequestCount, seedPath } from "../mocks/paths";
 import {
@@ -180,17 +179,6 @@ const STREAK_PATH_ID = "p9600000-0000-4000-8000-000000000001";
 const STREAK_LESSON_ID = "l9600000-0000-4000-8000-000000000001";
 const TODAY = "2026-08-02";
 
-/** A learner with `streaks` on — the default fake session ships it dark. */
-const streaksSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { streaks: true } },
-};
-
-function useStreaksSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(streaksSession)));
-}
-
 /** One path, one available lesson — enough to drive a single completion. */
 function seedStreakPath(): void {
   seedPath({
@@ -254,7 +242,6 @@ async function completeStreakLesson(): Promise<void> {
 
 describe("Streaks — the optimistic cache patch (D10)", () => {
   it("[D10] cold cache: completing a lesson before ever visiting home fabricates nothing", async () => {
-    useStreaksSession();
     seedStreakPath();
     window.history.pushState({}, "", `/lessons/${STREAK_LESSON_ID}`);
     render(<App />);
@@ -269,7 +256,6 @@ describe("Streaks — the optimistic cache patch (D10)", () => {
   });
 
   it("[D10] second completion of the day: the optimistic patch leaves the cached streak untouched", async () => {
-    useStreaksSession();
     seedStreakPath();
     configureProgress({
       summary: progressSummaryFixture({ current_streak: 5, best_streak: 5, completed_today: 1 }),
@@ -307,7 +293,6 @@ describe("Streaks — the optimistic cache patch (D10)", () => {
   });
 
   it("[D10] first completion of the day: the line moves before any refetch, then the refetch confirms it", async () => {
-    useStreaksSession();
     seedStreakPath();
     configureProgress({
       summary: progressSummaryFixture({ current_streak: 4, best_streak: 4, completed_today: 0 }),

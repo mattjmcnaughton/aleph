@@ -22,7 +22,6 @@ from sqlalchemy import update
 from aleph import db
 from aleph.app import create_app
 from aleph.auth import AuthIdentity
-from aleph.config import settings
 from aleph.models import ApiKey
 from aleph.services import oauth
 
@@ -70,11 +69,6 @@ def app() -> FastAPI:
     fetcher = FakeFetcher({CLIENT_ID: METADATA})
     app.dependency_overrides[oauth.get_metadata_fetcher] = lambda: fetcher
     return app
-
-
-@pytest.fixture
-def mcp_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")
 
 
 @pytest.fixture(autouse=True)
@@ -180,7 +174,7 @@ async def _mcp(app: FastAPI, token: str) -> Any:
 
 @pytest.mark.anyio
 async def test_a_client_discovers_signs_in_and_drives_mcp_with_the_token(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     async with _client(app) as agent:
         bare = await agent.post(
@@ -244,7 +238,7 @@ async def test_a_client_discovers_signs_in_and_drives_mcp_with_the_token(
 
 @pytest.mark.anyio
 async def test_refresh_rotates_and_a_replayed_refresh_token_disconnects(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     async with _client(app) as browser:
         first = await _connect(app, browser)
@@ -284,7 +278,7 @@ async def test_refresh_rotates_and_a_replayed_refresh_token_disconnects(
 
 @pytest.mark.anyio
 async def test_an_expired_access_token_is_challenged_and_refresh_recovers(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     async with _client(app) as browser:
         tokens = await _connect(app, browser)
@@ -307,9 +301,7 @@ async def test_an_expired_access_token_is_challenged_and_refresh_recovers(
 
 
 @pytest.mark.anyio
-async def test_a_replayed_code_fails_and_revokes_what_it_issued(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_a_replayed_code_fails_and_revokes_what_it_issued(app: FastAPI) -> None:
     verifier, challenge = _pkce()
     async with _client(app) as browser:
         code = await _approve(browser, challenge)
@@ -322,9 +314,7 @@ async def test_a_replayed_code_fails_and_revokes_what_it_issued(
 
 
 @pytest.mark.anyio
-async def test_a_wrong_verifier_or_redirect_gets_no_token(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_a_wrong_verifier_or_redirect_gets_no_token(app: FastAPI) -> None:
     verifier, challenge = _pkce()
     async with _client(app) as browser:
         code = await _approve(browser, challenge)
@@ -345,7 +335,7 @@ async def test_a_wrong_verifier_or_redirect_gets_no_token(
 
 @pytest.mark.anyio
 async def test_an_unlisted_redirect_or_unknown_client_is_never_redirected_to(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     _, challenge = _pkce()
     async with _client(app) as browser:
@@ -367,24 +357,8 @@ async def test_an_unlisted_redirect_or_unknown_client_is_never_redirected_to(
 
 
 @pytest.mark.anyio
-async def test_without_the_mcp_flag_the_learner_is_sent_back_denied(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
-    _, challenge = _pkce()
-    async with _client(app) as browser:
-        await browser.get("/auth/callback")
-        resp = await browser.get("/oauth/authorize", params=_params(challenge))
-        consent = await browser.get("/api/v1/oauth/consent")
-    query = _query(resp.headers["location"])
-    assert resp.headers["location"].startswith(REDIRECT)
-    assert (query["error"], query["state"]) == ("access_denied", "xyz")
-    assert consent.status_code == 404
-
-
-@pytest.mark.anyio
 async def test_consent_refuses_denials_stale_requests_and_other_origins(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     _, challenge = _pkce()
     async with _client(app) as browser:
@@ -414,9 +388,7 @@ async def test_consent_refuses_denials_stale_requests_and_other_origins(
 
 
 @pytest.mark.anyio
-async def test_approvals_are_rate_limited_per_learner(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_approvals_are_rate_limited_per_learner(app: FastAPI) -> None:
     _, challenge = _pkce()
     async with _client(app) as browser:
         for _ in range(oauth.APPROVALS_PER_HOUR):
@@ -431,9 +403,7 @@ async def test_approvals_are_rate_limited_per_learner(
 
 
 @pytest.mark.anyio
-async def test_disconnecting_in_settings_ends_access_and_refresh(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_disconnecting_in_settings_ends_access_and_refresh(app: FastAPI) -> None:
     async with _client(app) as browser:
         tokens = await _connect(app, browser)
         [connection] = (await browser.get("/api/v1/api-keys")).json()["connections"]

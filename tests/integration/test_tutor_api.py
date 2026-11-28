@@ -44,7 +44,6 @@ from sqlalchemy import func, select
 from aleph import db
 from aleph.app import create_app
 from aleph.auth import AuthIdentity
-from aleph.config import settings
 from aleph.models import (
     Attempt,
     Conversation,
@@ -58,7 +57,6 @@ from aleph.models import (
     Unit,
 )
 from aleph.repositories import ConversationRepository
-from aleph.services import feature_flags
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -210,81 +208,6 @@ def _answer_url(message_id: uuid.UUID | str) -> str:
 
 
 @pytest.mark.anyio
-async def test_flag_off_hides_every_tutor_route(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_disabled: None
-) -> None:
-    """With ``tutor`` off, the whole surface reads ``404`` — never ``403``.
-
-    Asserted against rows that genuinely exist and belong to the caller, so the
-    only thing standing between the request and a ``200``/``204`` is the gate.
-    """
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, lesson_id, _title = await _seed_path(user_id)
-        _learner_id, tutor_id = await _seed_turn(
-            path_id=path_id, lesson_id=lesson_id, tutor_check=dict(TUTOR_CHECK)
-        )
-
-        get = await client.get(_conversation_url(lesson_id))
-        delete = await client.delete(_conversation_url(lesson_id))
-        answer = await client.post(_answer_url(tutor_id), json={"selected_index": 1})
-
-    for response in (get, delete, answer):
-        assert response.status_code == 404, response.text
-        assert response.json()["error"]["code"] == "not_found"
-    # The gated DELETE and answer really did nothing: the thread survived whole.
-    assert await _count(Message) == 2
-    assert await _stored_check(tutor_id) == TUTOR_CHECK
-
-
-@pytest.mark.anyio
-async def test_flag_on_serves_the_conversation(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
-) -> None:
-    """The same request the gate refused succeeds once the flag resolves on."""
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, lesson_id, _title = await _seed_path(user_id)
-        await _seed_turn(path_id=path_id, lesson_id=lesson_id)
-
-        response = await client.get(_conversation_url(lesson_id))
-
-    assert response.status_code == 200, response.text
-    assert len(response.json()["messages"]) == 2
-
-
-@pytest.mark.anyio
-async def test_admin_resolves_the_flag_on_with_defaults_untouched(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An admin dogfoods a **dark** flag end to end (AL-203).
-
-    ``tutor`` now defaults on (AL-270), which would make this test pass for a
-    reason it does not name — the code default, not the admin baseline. So it
-    forces the code default back off for the duration, reproducing the posture
-    every future phase ships in: ``FEATURE_FLAG_DEFAULTS`` silent, the code
-    default off, and ``ADMIN_DEFAULT_FLAGS`` opening the surface for the admin
-    class alone.
-
-    Still no ``tutor_flag_enabled`` fixture, for the same reason as before: the
-    fixture would set the settings map and outrank exactly the step under test.
-    """
-    monkeypatch.setitem(
-        feature_flags.FLAG_DEFAULTS, feature_flags.FeatureFlag.TUTOR, False
-    )
-    assert not settings.feature_flag_defaults, "the global default must stay off"
-
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, ADMIN)
-        _path_id, lesson_id, _title = await _seed_path(user_id)
-
-        response = await client.get(_conversation_url(lesson_id))
-
-    assert response.status_code == 200, response.text
-    assert not settings.feature_flag_defaults
-
-
-@pytest.mark.anyio
 async def test_anonymous_requests_get_401_not_404(app: FastAPI) -> None:
     """The auth gate runs before the flag gate: signed-out is ``401``.
 
@@ -307,7 +230,7 @@ async def test_anonymous_requests_get_401_not_404(app: FastAPI) -> None:
 
 @pytest.mark.anyio
 async def test_empty_thread_is_200_with_no_messages(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A path with no conversation reads ``200 {"messages": []}``, never ``404``.
 
@@ -328,7 +251,7 @@ async def test_empty_thread_is_200_with_no_messages(
 @pytest.mark.anyio
 @pytest.mark.workflow("W11")
 async def test_thread_shape_carries_lesson_title_and_full_check(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The thread returns, in position order, everything the rail renders.
 
@@ -367,7 +290,7 @@ async def test_thread_shape_carries_lesson_title_and_full_check(
 @pytest.mark.anyio
 @pytest.mark.workflow("W11")
 async def test_threads_are_isolated_and_clearing_one_preserves_the_other(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Returning to a lesson restores only its own durable messages."""
     async with _client(app) as client:
@@ -428,7 +351,7 @@ async def test_threads_are_isolated_and_clearing_one_preserves_the_other(
 
 @pytest.mark.anyio
 async def test_delete_clears_the_thread_and_is_idempotent(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ "New conversation" drops the row + cascades its messages; ``204`` always.
 
@@ -455,7 +378,7 @@ async def test_delete_clears_the_thread_and_is_idempotent(
 
 @pytest.mark.anyio
 async def test_delete_leaves_the_path_and_its_lessons_intact(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Clearing a thread touches no Phase 1 state (TDD §3: reads and speaks)."""
     async with _client(app) as client:
@@ -472,7 +395,7 @@ async def test_delete_leaves_the_path_and_its_lessons_intact(
 
 @pytest.mark.anyio
 async def test_deleting_the_path_cascades_the_conversation(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Deleting a path removes its conversation (PRD §5.8) — schema, not code.
 
@@ -501,7 +424,7 @@ async def test_deleting_the_path_cascades_the_conversation(
 @pytest.mark.anyio
 @pytest.mark.workflow("W12")
 async def test_check_answer_writes_answered_index_and_creates_no_attempt(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``answered_index`` lands in the payload; the ``attempts`` table is untouched.
 
@@ -528,7 +451,7 @@ async def test_check_answer_writes_answered_index_and_creates_no_attempt(
 
 @pytest.mark.anyio
 async def test_check_answer_records_the_latest_answer(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Answering twice overwrites: nothing scores it, so nothing is protected.
 
@@ -554,7 +477,7 @@ async def test_check_answer_records_the_latest_answer(
 
 @pytest.mark.anyio
 async def test_answering_a_message_without_a_check_is_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A learner row (or a tutor row that posed no check) has nothing to answer.
 
@@ -578,7 +501,7 @@ async def test_answering_a_message_without_a_check_is_409(
 
 @pytest.mark.anyio
 async def test_out_of_range_selected_index_is_422(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``selected_index`` must index the stored options (they drive the reveal)."""
     async with _client(app) as client:
@@ -604,7 +527,7 @@ async def test_out_of_range_selected_index_is_422(
 
 @pytest.mark.anyio
 async def test_another_accounts_path_and_message_are_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Someone else's thread is indistinguishable from one that does not exist."""
     async with _client(app) as client:
@@ -629,7 +552,7 @@ async def test_another_accounts_path_and_message_are_404(
 
 @pytest.mark.anyio
 async def test_another_accounts_checkless_message_is_404_not_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Ownership is decided before message state — a prober learns nothing.
 
@@ -654,7 +577,7 @@ async def test_another_accounts_checkless_message_is_404_not_409(
 
 @pytest.mark.anyio
 async def test_unknown_ids_are_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A well-formed UUID that addresses nothing reads the same as unowned."""
     async with _client(app) as client:

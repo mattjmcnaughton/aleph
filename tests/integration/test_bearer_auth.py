@@ -177,7 +177,6 @@ async def test_bearer_admin_gets_the_admin_session_payload(
     assert response.json()["authenticated"] is True
     assert user["is_admin"] is True
     assert user["model_allowlist"] == list(settings.allowlist_ids)
-    assert isinstance(user["feature_flags"], dict)
 
 
 @pytest.mark.anyio

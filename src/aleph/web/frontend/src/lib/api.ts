@@ -204,14 +204,11 @@ export interface AuthUser {
   /** Report bug: on only for learners listed in REPORT_BUG_EMAILS. */
   report_bug?: boolean;
   /**
-   * Resolved feature flags for this learner (AL-203): every flag in the
-   * backend's code registry mapped to its effective value. The backend resolves
-   * them (order: `services/feature_flags.py`, restated in `docs/api.md`); the
-   * frontend only reads the answer. Read it through `useFeatureFlag` in
-   * `lib/feature-flags.ts` rather than indexing directly — the hook is what
-   * makes an absent key resolve to off.
+   * True when the learner has a saved OpenRouter key the server can read (own
+   * or provisioned). Aleph's AI runs only on that key, so while this is false
+   * every AI-starting route answers `409 model_key_required`.
    */
-  feature_flags: Record<string, boolean>;
+  has_model_key: boolean;
 }
 
 export type AuthSession =
@@ -640,6 +637,19 @@ export function isRateLimited(error: unknown): boolean {
 }
 
 /**
+ * True when an AI-starting request was refused because the learner has no
+ * usable OpenRouter key (`409`, `details.reason === "model_key_required"`).
+ * Every surface that starts AI work shows `ModelKeyPrompt` for this instead
+ * of its generic failure.
+ */
+export function isModelKeyRequired(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.details as { reason?: unknown } | undefined)?.reason === "model_key_required"
+  );
+}
+
+/**
  * True once `apiFetch` raised a `404` — a deep link to a path that doesn't
  * exist (deleted, or never owned by this learner). Terminal for polling: unlike
  * a transient network blip, a 404 never resolves, and each poll of the real
@@ -949,21 +959,18 @@ export function clientTimezoneOffsetMinutes(): number {
 
 /**
  * THE progress-summary query — key + fetcher paired in one place (the
- * `sessionQueryOptions` house rule). `enabled` comes from
- * `useFeatureFlag("streaks")` (Streaks TDD §8) — off means `skipToken`, i.e.
- * no request and no rendered surface, matching every other flag-gated query in
- * this file.
+ * `sessionQueryOptions` house rule).
  *
  * The completion mutation's optimistic bump (`routes/lessons.$lessonId.tsx`,
  * D10) needs this same key to patch the right cache entry. It gets it by
  * calling this factory and reading `.queryKey` back off it, rather than
  * hand-spelling `progressSummaryQueryKey` a second time.
  */
-export function progressSummaryQueryOptions(enabled: boolean) {
+export function progressSummaryQueryOptions() {
   const tzOffsetMinutes = clientTimezoneOffsetMinutes();
   return queryOptions({
     queryKey: progressSummaryQueryKey(tzOffsetMinutes),
-    queryFn: enabled ? () => getProgressSummary(tzOffsetMinutes) : skipToken,
+    queryFn: () => getProgressSummary(tzOffsetMinutes),
   });
 }
 
@@ -975,10 +982,7 @@ export function progressSummaryQueryOptions(enabled: boolean) {
 // (`routers/v1/beats.py`'s own module doc) and the client's polling
 // predicate below treats `idle` as terminal on purpose: the response it is
 // reading always already reflects whatever this request's own arrival
-// triggered. Every route sits behind the `analyst` flag server-side
-// (router-level, TDD D12); every factory below is fed `enabled` from
-// `useFeatureFlag("analyst")` and goes to `skipToken` when it is off — no
-// flag, no fetch, matching every other gated query in this file.
+// triggered.
 //
 // Brief prefetch, the Brief reading surface, the Sources block, and read
 // pings are AL-531 — this seam carries only what the rail and the home card
@@ -1230,20 +1234,18 @@ export function isBeatDetailTerminal(detail: BeatDetail | undefined): boolean {
 
 /**
  * THE Beats-list query — key + fetcher paired (the `sessionQueryOptions`
- * house rule). `enabled` is `useFeatureFlag("analyst")` — off means
- * `skipToken`: no request, no rendered surface (TDD §8). No
- * `refetchInterval` is ever layered onto this one: TDD §7 is explicit that
- * nothing polls the list, because a Beat that starts researching does so
- * because this learner's own arrival triggered it, so the client already
- * knows without asking again.
+ * house rule). No `refetchInterval` is ever layered onto this one: TDD §7 is
+ * explicit that nothing polls the list, because a Beat that starts
+ * researching does so because this learner's own arrival triggered it, so
+ * the client already knows without asking again.
  */
-export function beatsListQueryOptions(enabled: boolean) {
+export function beatsListQueryOptions() {
   return queryOptions({
     queryKey: BEATS_LIST_QUERY_KEY,
     // `tz_offset_minutes` rides on the request (code-review FIX 1), never on
     // the key above — TDD §7 fixes `BEATS_LIST_QUERY_KEY` as `["beats"]`,
     // unlike `progressSummaryQueryKey`'s own offset-bearing key.
-    queryFn: enabled ? () => listBeats(clientTimezoneOffsetMinutes()) : skipToken,
+    queryFn: () => listBeats(clientTimezoneOffsetMinutes()),
   });
 }
 
@@ -1252,16 +1254,15 @@ export function beatsListQueryOptions(enabled: boolean) {
  * (`routes/beats.$beatId.tsx`, and `routes/beats.new.tsx`'s own seed write).
  * `id: null` idles on `skipToken` exactly like `pathQueryOptions` does for a
  * not-yet-created path — `routes/beats.new.tsx` has no id until the deploy
- * mutation resolves. `enabled` is `useFeatureFlag("analyst")`, layered onto
- * that same idle check: either reason is enough to skip the request.
+ * mutation resolves.
  */
-export function beatQueryOptions(id: string | null, enabled: boolean) {
+export function beatQueryOptions(id: string | null) {
   return queryOptions({
     queryKey: beatQueryKey(id ?? "idle"),
     // `tz_offset_minutes` rides on the request (code-review FIX 1), never on
     // the key above — TDD §7 fixes `beatQueryKey` as `["beats", id]`, unlike
     // `progressSummaryQueryKey`'s own offset-bearing key.
-    queryFn: id !== null && enabled ? () => getBeat(id, clientTimezoneOffsetMinutes()) : skipToken,
+    queryFn: id !== null ? () => getBeat(id, clientTimezoneOffsetMinutes()) : skipToken,
   });
 }
 
@@ -1270,9 +1271,7 @@ export function beatQueryOptions(id: string | null, enabled: boolean) {
 // The Brief reading surface's own wire seam: one `GET` (not a poll target — a
 // Brief is immutable once published, CONTEXT.md: Brief, so there is nothing
 // here for a client to wait on the way `research_state` is) plus the read
-// ping (D11). Gated behind the same `analyst` flag as every Beats call above
-// (router-level, TDD D12) — `briefQueryOptions`' `enabled` is
-// `useFeatureFlag("analyst")`, the identical `skipToken`-on-off shape.
+// ping (D11).
 
 /**
  * One Source in a Brief's Sources block (`SourceDTO`, TDD §6's `GET
@@ -1366,14 +1365,12 @@ export function briefQueryKey(id: string): readonly ["briefs", string] {
 
 /**
  * THE Brief-detail query — key + fetcher paired (the `sessionQueryOptions`
- * house rule). `enabled` is `useFeatureFlag("analyst")` — off means
- * `skipToken`: no request, no rendered surface, matching every gated query
- * in this file.
+ * house rule).
  */
-export function briefQueryOptions(id: string, enabled: boolean) {
+export function briefQueryOptions(id: string) {
   return queryOptions({
     queryKey: briefQueryKey(id),
-    queryFn: enabled ? () => getBrief(id) : skipToken,
+    queryFn: () => getBrief(id),
   });
 }
 

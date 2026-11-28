@@ -37,7 +37,7 @@ for (const days of [100, 500, 1000]) {
               email: null,
               is_admin: false,
               model_allowlist: [],
-              feature_flags: {},
+              has_model_key: true,
             },
           };
         else if (pathname.endsWith("/complete")) {

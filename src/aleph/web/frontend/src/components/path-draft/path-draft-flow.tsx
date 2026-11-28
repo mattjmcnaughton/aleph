@@ -1,6 +1,7 @@
 import type { PathDraft } from "../../lib/api";
 import { levelLabel } from "../../lib/onboarding";
 import { draftChanges, guidanceLines } from "../../lib/path-draft";
+import { ModelKeyPrompt } from "../model-key-prompt";
 import { SECONDARY_CTA } from "../state-card";
 import type { PathDraftController } from "./use-path-draft";
 
@@ -50,7 +51,10 @@ export function PathDraftFlow({ flow, onUse, onFillMyself }: FlowProps) {
     case "redrafting":
       return state.error === "redraft" ? (
         <div className={IRIS_CARD}>
-          <DraftError message="Aleph couldn't redraft just now. Your answers are kept." />
+          <DraftError
+            keyRequired={state.keyRequired}
+            message="Aleph couldn't redraft just now. Your answers are kept."
+          />
           <div className="mt-4 grid gap-3">
             <button type="button" className={IRIS_BUTTON} onClick={flow.redraft}>
               Try again
@@ -70,7 +74,8 @@ export function PathDraftFlow({ flow, onUse, onFillMyself }: FlowProps) {
   }
 }
 
-function DraftError({ message }: { message: string }) {
+function DraftError({ message, keyRequired }: { message: string; keyRequired: boolean }) {
+  if (keyRequired) return <ModelKeyPrompt spacing="mt-0" />;
   return (
     <p
       data-testid="path-draft-error"
@@ -113,7 +118,10 @@ function IdeaStep({ flow, onFillMyself }: Pick<FlowProps, "flow" | "onFillMyself
         />
         {failed ? (
           <div className="mt-3">
-            <DraftError message="Aleph couldn't draft that just now. Your idea is still here." />
+            <DraftError
+              keyRequired={state.keyRequired}
+              message="Aleph couldn't draft that just now. Your idea is still here."
+            />
           </div>
         ) : null}
         <button type="submit" className={`mt-3 ${IRIS_BUTTON}`} disabled={state.idea.trim() === ""}>
@@ -261,7 +269,10 @@ function InterviewStep({ flow }: Pick<FlowProps, "flow">) {
     }
     return (
       <div className={IRIS_CARD} data-testid="draft-interview">
-        <DraftError message="Aleph couldn't think of questions just now. Your draft is kept." />
+        <DraftError
+          keyRequired={state.keyRequired}
+          message="Aleph couldn't think of questions just now. Your draft is kept."
+        />
         <div className="mt-4 grid gap-3">
           <button type="button" className={IRIS_BUTTON} onClick={flow.startInterview}>
             Try again

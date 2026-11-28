@@ -1,5 +1,5 @@
 import { type QueryFilters, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   BEATS_LIST_QUERY_KEY,
@@ -17,7 +17,6 @@ import { Breadcrumbs } from "../components/breadcrumbs";
 import { PRIMARY_CTA, RetryNotices, Spinner, StateCard } from "../components/state-card";
 import { CopyCredit } from "../components/public-profile";
 import { StandingOrders } from "../components/standing-orders";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { makePollingRefetchInterval } from "../lib/polling";
 import { useRetryGeneration } from "../lib/use-retry-generation";
 
@@ -48,36 +47,13 @@ const beatPollConfig = {
 // was refused, never hides the Beat's existing history.
 function BeatView() {
   const { beatId } = Route.useParams();
-  const analystEnabled = useFeatureFlag("analyst");
 
   const beatQuery = useQuery({
-    ...beatQueryOptions(beatId, analystEnabled),
+    ...beatQueryOptions(beatId),
     refetchInterval: makePollingRefetchInterval(beatPollConfig),
   });
 
   const retry = useRetryGeneration({ mutationFn: retryBeat, queryKey: beatQueryKey });
-
-  // A direct/deep link with the flag off (D10: the whole surface is a
-  // router-level gate server-side, `404` on every route) — the frontend's
-  // own dead end (code-review FIX 3). Without this, `beatQueryOptions`'s
-  // `skipToken` means `beatQuery.data` never resolves and `beatQuery.isError`
-  // never flips true, so `LoadingState` below would render "Loading your
-  // Beat…" forever instead of a real dead end.
-  if (!analystEnabled) {
-    return (
-      <main className="page">
-        <StateCard testid="beat-unavailable">
-          <h2 className="text-lg font-semibold">This Beat isn't available.</h2>
-          <p className="mx-auto mt-2 max-w-[24rem] text-sm leading-6 text-mist">
-            Head back home — there's nothing to read from here.
-          </p>
-          <Link to="/" className="mt-5 inline-block text-sm text-teal">
-            Back to your beats
-          </Link>
-        </StateCard>
-      </main>
-    );
-  }
 
   const detail = beatQuery.data;
 
@@ -113,6 +89,7 @@ function BeatView() {
               retrying={retry.retrying}
               retryRateLimited={retry.rateLimited}
               retryErrored={retry.errored}
+              retryKeyRequired={retry.keyRequired}
             />
           ) : null}
 
@@ -257,11 +234,13 @@ function FailedState({
   retrying,
   retryRateLimited,
   retryErrored,
+  retryKeyRequired,
 }: {
   onRetry: () => void;
   retrying: boolean;
   retryRateLimited: boolean;
   retryErrored: boolean;
+  retryKeyRequired: boolean;
 }) {
   return (
     <StateCard
@@ -279,6 +258,7 @@ function FailedState({
         testidPrefix="beat"
         rateLimited={retryRateLimited}
         errored={retryErrored}
+        keyRequired={retryKeyRequired}
         rateLimitMessage="You've reached today's limit for research runs. Try again tomorrow."
       />
       <button type="button" onClick={onRetry} disabled={retrying} className={`mt-6 ${PRIMARY_CTA}`}>

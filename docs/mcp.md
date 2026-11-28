@@ -40,8 +40,7 @@ provider's token is never passed through to `/api/v1` (MCP authorization spec,
   limits but **learner powers only**: even an admin's key can't reach admin
   routes, pick models or skip rate limits (`authz.is_admin` is false for any
   key, directly or through `/mcp`). It can still delete a path.
-  Product events from it carry `client=api` (`mcp` through `/mcp`). The `mcp`
-  flag is the kill switch here too: with it off, a direct call is `401`.
+  Product events from it carry `client=api` (`mcp` through `/mcp`).
 - **A connection token works only through `/mcp`**, the scope the learner
   approved. Each tool forwards to an `/api/v1` route in-process, and the API
   accepts a connection token only on those forwarded calls; sent straight to
@@ -54,12 +53,6 @@ provider's token is never passed through to `/api/v1` (MCP authorization spec,
   the same `resource_metadata`, so the client refreshes or signs in again. The
   session cookie is never read, so a browser can't drive these writes with
   ambient credentials.
-- **The `mcp` feature flag** gates the server, the key routes, the consent page
-  and the settings page per account. It's on for every learner by default
-  (`FEATURE_FLAG_DEFAULTS=mcp:off` is the kill switch), and returns `404` when
-  off. A token whose owner loses the flag gets `404` at
-  `/mcp`; `/oauth/authorize` sends such a learner back to the client with
-  `error=access_denied`.
 
 ### OAuth flow (Aleph as the authorization server)
 

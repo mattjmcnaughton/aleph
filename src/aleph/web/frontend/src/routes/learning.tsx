@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Breadcrumbs } from "../components/breadcrumbs";
+import { ModelKeyPrompt } from "../components/model-key-prompt";
 import { Spinner } from "../components/state-card";
 import { Workspace } from "../components/workspace";
 import {
@@ -8,10 +9,10 @@ import {
   type LearningSummary,
   type Suggestion,
   getLearningSummary,
+  isModelKeyRequired,
   isRateLimited,
   triggerLearningSummary,
 } from "../lib/api";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { levelLabel } from "../lib/onboarding";
 import { makePollingRefetchInterval } from "../lib/polling";
 
@@ -30,27 +31,16 @@ const DATE = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric"
  * is created until the learner submits that form.
  */
 function LearningPage() {
-  const enabled = useFeatureFlag("learning_summary");
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: LEARNING_SUMMARY_QUERY_KEY,
     queryFn: getLearningSummary,
-    enabled,
     refetchInterval: makePollingRefetchInterval(pollConfig),
   });
   const trigger = useMutation({
     mutationFn: triggerLearningSummary,
     onSuccess: (data) => queryClient.setQueryData(LEARNING_SUMMARY_QUERY_KEY, data),
   });
-
-  if (!enabled) {
-    return (
-      <Workspace testid="learning-summary" width="lesson">
-        <Breadcrumbs current="Your learning" />
-        <p className="text-mist">This page isn't available.</p>
-      </Workspace>
-    );
-  }
 
   const data = query.data;
   const generating = data?.state === "generating" || trigger.isPending;
@@ -125,7 +115,8 @@ function LearningPage() {
             </div>
           ) : null}
 
-          {trigger.isError ? (
+          {trigger.isError && isModelKeyRequired(trigger.error) ? <ModelKeyPrompt /> : null}
+          {trigger.isError && !isModelKeyRequired(trigger.error) ? (
             <p role="alert" className="mt-4 text-sm text-mist">
               {isRateLimited(trigger.error)
                 ? "Your summary was just written. Try again in a few minutes."

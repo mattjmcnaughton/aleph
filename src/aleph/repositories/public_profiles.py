@@ -6,10 +6,6 @@ owner's profile is on and the item is Shared and owned by that owner; a child
 (a Brief, its Sources) is reached only through that same join. Checking the
 parent and then fetching a child by id would make the check meaningless.
 
-The ``public_profiles`` flag is the one link this module does not resolve: it
-is a per-owner computation in ``services/feature_flags.py``, which the service
-applies to the owner each query returns.
-
 Owner writes (the Handle, the two switches, ``shared``) also live here so the
 whole surface has one data-access module. The service owns the transaction.
 """

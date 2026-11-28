@@ -249,7 +249,6 @@ async def test_deploy_claims_the_first_run_and_returns_immediately(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     retriever = _FakeRetriever(documents=[_doc("https://example.com/a")])
     responder = _PipelineResponder(
@@ -329,56 +328,6 @@ async def test_deploy_claims_the_first_run_and_returns_immediately(
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.anyio
-async def test_flag_off_hides_every_route_and_spawns_nothing(
-    app: FastAPI,
-    spawn: CollectingSpawn,
-    monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_disabled: None,
-) -> None:
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        beat_id = await _seed_beat(user_id=user_id)
-        brief_id = await _seed_published(
-            beat_id, number=1, published_on=date(2026, 7, 20), url="https://x.test/a"
-        )
-
-        deploy = await client.post(
-            "/api/v1/beats",
-            json={"topic": "x", "level": "new_to_it", "anchor_weekday": 0},
-        )
-        list_resp = await client.get("/api/v1/beats")
-        detail_resp = await client.get(f"/api/v1/beats/{beat_id}")
-        delete_resp = await client.delete(f"/api/v1/beats/{beat_id}")
-        retry_resp = await client.post(f"/api/v1/beats/{beat_id}/retry")
-        brief_resp = await client.get(f"/api/v1/briefs/{brief_id}")
-        read_resp = await client.post(
-            f"/api/v1/briefs/{brief_id}/read", json={"marker": "opened"}
-        )
-
-    for response in (
-        deploy,
-        list_resp,
-        detail_resp,
-        delete_resp,
-        retry_resp,
-        brief_resp,
-        read_resp,
-    ):
-        assert response.status_code == 404, response.text
-        assert response.json()["error"]["code"] == "not_found"
-
-    # No work happened at all: no task spawned, the Beat/Brief rows and the
-    # research state are exactly as seeded, and the count of Beats is
-    # unchanged (the gated ``deploy`` created no row).
-    assert spawn.tasks == []
-    beat = await _reload_beat(beat_id)
-    assert beat.research_state is BeatResearchState.IDLE
-    brief = await _reload_brief(brief_id)
-    assert brief.read_at is None
-    assert await _count_beats() == 1
-
-
 # --------------------------------------------------------------------------- #
 # Ownership: another learner's Beat or Brief is 404, never 403.
 # --------------------------------------------------------------------------- #
@@ -389,7 +338,6 @@ async def test_non_owner_gets_404_everywhere(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as owner, _client(app) as other:
         owner_id = await _sign_in(owner, monkeypatch, OWNER)
@@ -429,7 +377,6 @@ async def test_beat_cap_returns_429_envelope_and_creates_no_row(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     monkeypatch.setattr(settings, "max_beats_per_learner", 1)
     retriever = _FakeRetriever(documents=[])
@@ -465,7 +412,6 @@ async def test_admin_is_exempt_from_the_beat_cap(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     monkeypatch.setattr(settings, "max_beats_per_learner", 1)
     retriever = _FakeRetriever(documents=[])
@@ -497,7 +443,6 @@ async def test_daily_research_cap_never_429s_a_get(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     """TDD §7: "the research cap is checked inside the drain … never at the
     route" — hitting it degrades a `GET`'s own drain to "no research this
@@ -539,7 +484,6 @@ async def test_daily_research_cap_never_429s_a_get(
 async def test_get_beat_is_a_plain_read(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     held_spawn = CollectingSpawn(hold=True)
     monkeypatch.setattr(briefing_module.briefing_service, "_spawn", held_spawn)
@@ -570,7 +514,6 @@ async def test_get_beat_is_a_plain_read(
 async def test_deploy_claims_only_its_new_beat(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     held_spawn = CollectingSpawn(hold=True)
     monkeypatch.setattr(briefing_module.briefing_service, "_spawn", held_spawn)
@@ -596,7 +539,6 @@ async def test_deploy_claims_only_its_new_beat(
 async def test_list_beats_is_a_plain_read(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     held_spawn = CollectingSpawn(hold=True)
     monkeypatch.setattr(briefing_module.briefing_service, "_spawn", held_spawn)
@@ -628,7 +570,6 @@ async def test_read_ping_is_idempotent_and_markers_are_independent(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -668,7 +609,6 @@ async def test_read_ping_bad_marker_is_422(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -703,7 +643,6 @@ async def test_read_ping_against_a_skipped_brief_is_a_noop(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -737,7 +676,6 @@ async def test_read_ping_still_stamps_a_published_brief_next_to_a_skipped_one(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     """The `kind == PUBLISHED` guard added to `mark_read`/`mark_sources_seen`
     (FIX 2) must not weaken the existing first-write-wins guard for a
@@ -772,7 +710,6 @@ async def test_builds_on_resolves_and_is_null_for_first_brief_and_skipped(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -820,7 +757,6 @@ async def test_beat_detail_rail_interleaves_both_kinds_newest_first(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -864,7 +800,6 @@ async def test_delete_removes_the_beat_and_cascades_its_briefs(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -896,7 +831,6 @@ async def test_invalid_anchor_weekday_is_422(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -914,7 +848,6 @@ async def test_invalid_tz_offset_minutes_is_422(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -929,9 +862,7 @@ async def test_invalid_tz_offset_minutes_is_422(
 
 
 @pytest.mark.anyio
-async def test_anonymous_requests_get_401(
-    app: FastAPI, analyst_flag_enabled: None
-) -> None:
+async def test_anonymous_requests_get_401(app: FastAPI) -> None:
     random_id = uuid.uuid4()
     async with _client(app) as client:
         assert (await client.get("/api/v1/beats")).status_code == 401
@@ -968,7 +899,6 @@ async def test_non_admin_model_override_is_403(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -991,7 +921,6 @@ async def test_admin_off_allowlist_model_override_is_422(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, ADMIN)
@@ -1014,7 +943,6 @@ async def test_admin_model_override_persists_on_the_beat_row(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     retriever = _FakeRetriever(documents=[])
     responder = _PipelineResponder(researcher=("findings", {"findings": []}))
@@ -1051,7 +979,6 @@ async def test_retry_reclaims_a_failed_beat(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     retriever = _FakeRetriever(documents=[_doc("https://example.com/a")])
     responder = _PipelineResponder(
@@ -1121,7 +1048,6 @@ async def test_retry_on_an_idle_beat_is_a_noop(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     """FIX 2(b): ``idle`` is a Beat's HEALTHY STEADY STATE (unlike a path's
     ``pending``, a pre-run state), so retry must NOT re-claim it — a stray
@@ -1177,7 +1103,6 @@ async def test_retry_on_a_refused_beat_is_a_noop(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     """``refused`` is terminal (PRD §2's safety branch, D3) — retry must not
     re-claim it either. Only a genuine ``failed`` run is retry-claimable."""
@@ -1212,7 +1137,6 @@ async def test_retry_on_a_failed_beat_is_429_at_the_daily_research_cap(
     app: FastAPI,
     spawn: CollectingSpawn,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
 ) -> None:
     """FIX 2(a): unlike the arrival drain's own non-raising check, the
     explicit retry route's cap check RAISES — the `POST /paths/{id}/retry`

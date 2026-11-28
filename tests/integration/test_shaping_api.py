@@ -120,7 +120,7 @@ async def _read(client: AsyncClient, path_id: uuid.UUID) -> Any:
 
 @pytest.mark.anyio
 async def test_a_path_with_no_shaping_thread_reads_as_an_empty_list(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``200`` with no messages, never ``404`` — the row is created lazily."""
     async with _client(app) as client:
@@ -134,7 +134,7 @@ async def test_a_path_with_no_shaping_thread_reads_as_an_empty_list(
 
 @pytest.mark.anyio
 async def test_the_thread_reads_oldest_first_without_lesson_fields(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Shaping is path-level, so no message carries a lesson on the wire (§6)."""
     async with _client(app) as client:
@@ -160,7 +160,7 @@ async def test_the_thread_reads_oldest_first_without_lesson_fields(
 
 @pytest.mark.anyio
 async def test_a_pending_proposal_reads_with_its_payload_and_resolution(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The stored payload plus the derived state the card renders from."""
     payload = _addition()
@@ -178,7 +178,7 @@ async def test_a_pending_proposal_reads_with_its_payload_and_resolution(
 
 @pytest.mark.anyio
 async def test_an_applied_proposal_reads_as_applied(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A live ``path_changes`` row referencing the message *is* the state (D3)."""
     async with _client(app) as client:
@@ -196,7 +196,7 @@ async def test_an_applied_proposal_reads_as_applied(
 
 @pytest.mark.anyio
 async def test_an_undone_proposal_reads_as_undone(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -213,7 +213,7 @@ async def test_an_undone_proposal_reads_as_undone(
 
 @pytest.mark.anyio
 async def test_a_stale_earlier_proposal_reads_as_superseded(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """*Superseded* is re-validation against **live** path state, not a column.
 
@@ -242,7 +242,7 @@ async def test_a_stale_earlier_proposal_reads_as_superseded(
 
 @pytest.mark.anyio
 async def test_the_shaping_thread_never_shows_in_lesson_turns(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Two threads on one path, and each read is scoped to its kind (PRD §5.8)."""
     async with _client(app) as client:
@@ -261,7 +261,7 @@ async def test_the_shaping_thread_never_shows_in_lesson_turns(
 
 @pytest.mark.anyio
 async def test_another_learners_thread_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner_client:
         owner_id = await _sign_in(owner_client, monkeypatch, OWNER)
@@ -306,7 +306,7 @@ async def test_an_admin_reaches_the_surface_with_no_fixture(
 
 @pytest.mark.anyio
 async def test_a_non_ready_path_can_still_be_read(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The ``ready`` rule bounds *sending*, not reading (§5.5).
 
@@ -330,7 +330,7 @@ async def test_a_non_ready_path_can_still_be_read(
 
 @pytest.mark.anyio
 async def test_clearing_the_thread_is_204_and_empties_it(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -348,7 +348,7 @@ async def test_clearing_the_thread_is_204_and_empties_it(
 
 @pytest.mark.anyio
 async def test_clearing_an_empty_thread_is_still_204(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One tap, so retries and double taps must not read as errors."""
     async with _client(app) as client:
@@ -364,7 +364,7 @@ async def test_clearing_an_empty_thread_is_still_204(
 @pytest.mark.anyio
 @pytest.mark.workflow("W21")
 async def test_clearing_the_shaping_thread_leaves_the_in_lesson_one(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One rail's "new conversation" must never clear the other's (D3)."""
     async with _client(app) as client:
@@ -391,8 +391,6 @@ async def test_clearing_the_shaping_thread_leaves_the_in_lesson_one(
 async def test_clearing_the_in_lesson_thread_leaves_the_shaping_one(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
-    tutor_flag_enabled: None,
 ) -> None:
     """And the reverse, through 2A's own route — unchanged by this phase."""
     async with _client(app) as client:
@@ -412,7 +410,7 @@ async def test_clearing_the_in_lesson_thread_leaves_the_shaping_one(
 
 @pytest.mark.anyio
 async def test_clearing_the_thread_keeps_the_change_history(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ "New conversation" is not "undo everything" (PRD §5.8 / D3).
 
@@ -440,7 +438,7 @@ async def test_clearing_the_thread_keeps_the_change_history(
 
 @pytest.mark.anyio
 async def test_clearing_another_learners_thread_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner_client:
         owner_id = await _sign_in(owner_client, monkeypatch, OWNER)

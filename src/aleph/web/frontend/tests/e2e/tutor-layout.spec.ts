@@ -50,7 +50,7 @@ test("Tutor controls stay reachable while reading a long conversation", async ({
           email: "learner@example.com",
           is_admin: false,
           model_allowlist: [],
-          feature_flags: { tutor: true },
+          has_model_key: true,
         },
       };
     } else if (pathname.endsWith("/conversation")) json = { messages };

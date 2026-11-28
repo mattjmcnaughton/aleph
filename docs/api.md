@@ -86,13 +86,13 @@ Both bodies include `commit`, the Git SHA the running image was built from
 
 Every `/api/v1` route that this document calls "session-cookie protected"
 accepts **any** of these credentials, and each resolves to the same local
-account — so ownership, derived admin (`ADMIN_EMAIL_DOMAINS`), feature flags,
-the model picker and rate limits behave identically:
+account — so ownership, derived admin (`ADMIN_EMAIL_DOMAINS`), the model
+picker and rate limits behave identically:
 
 | Client | Credential | Obtained by |
 | ------ | ---------- | ----------- |
 | Web SPA | First-party signed `session` cookie (HttpOnly, SameSite=Lax) | The server-side OIDC code flow: `GET /auth/login` → provider → `GET /auth/callback`. `POST /auth/logout` clears it. |
-| Scripts | `Authorization: Bearer <API key>` | **Settings → API keys** in the web client. Acts as its owner with **learner powers only**, even for an admin (no admin routes, model picker or rate-limit exemption; `auth/session` reports `is_admin: false`), on every route except key management (`/api/v1/api-keys`, OAuth consent: `403 browser_session_required`). `401` when revoked or while the owner's `mcp` flag is off. OAuth connection tokens are not accepted here, only at `/mcp` ([mcp.md](mcp.md)). |
+| Scripts | `Authorization: Bearer <API key>` | **Settings → API keys** in the web client. Acts as its owner with **learner powers only**, even for an admin (no admin routes, model picker or rate-limit exemption; `auth/session` reports `is_admin: false`), on every route except key management (`/api/v1/api-keys`, OAuth consent: `403 browser_session_required`). `401` when revoked. OAuth connection tokens are not accepted here, only at `/mcp` ([mcp.md](mcp.md)). |
 | Native app (iOS) | `Authorization: Bearer <access token>` | The app itself, as a **public** OIDC client running Authorization Code + PKCE (`S256`) against the same provider (`OIDC_ISSUER`), requesting scopes `openid profile email` and the API audience. |
 
 **Bearer tokens** (`aleph/bearer.py`) are JWT access tokens, validated on every
@@ -186,8 +186,7 @@ server first to preserve that affordance during a mixed-version rollout.
 | `POST` | `/api/v1/paths/{id}/retry` | — | `202 {id}` | Retry a `failed` outline. Rate-limited by its own daily cap (`check_outline_generation`, reusing `RATE_LIMIT_PATHS_PER_DAY`; admins exempt) → `429 rate_limited` at the cap. **A retry on a terminal path (`ready`/`refused`) or a freshly `generating` one still returns `202` but is a silent no-op** — the claim matches nothing, so nothing is re-run (a refusal is terminal; the learner starts a new topic, §5.5). |
 | `DELETE` | `/api/v1/paths/{id}` | — | `204` | Hard-delete; `ON DELETE CASCADE` tears down units, lessons, quick checks, and attempts. Not undoable (UI confirms); doubles as reset. |
 
-**Linked Material** (docs/tdds/linked-material.md, behind the `material`
-flag). `POST /api/v1/paths` also accepts `material` (up to 5 items of
+**Linked Material** (docs/tdds/linked-material.md). `POST /api/v1/paths` also accepts `material` (up to 5 items of
 `{kind, url?, title?, text?}`) and `material_mode` (`teach` or `start`), which
 are sent together or not at all (`422` otherwise). `kind` is `article` or `docs`
 for a link (`url` required, no `text`; `docs` also reads up to 30 pages under
@@ -198,7 +197,6 @@ the link) and `text` or `ai_summary` for a paste (`text` required, at most
 keeping its equations as LaTeX. The route reads the Material **before**
 creating the path:
 
-- `403 forbidden` when the `material` flag is off for the caller.
 - `422 validation_error` with `details: {reason: "material_unreadable", items:
   [{index, reason}]}` when any item cannot be read, where `reason` is
   `unreadable`, `empty` (a paywall or a page with almost no text),
@@ -223,8 +221,8 @@ topic/Level/Guidance for the outline, topic/unit/lesson/Level plus any Revision
 instruction for a lesson. Retrieval retains at most four non-empty, URL-deduped
 documents with a combined 24,000-character text budget. Undated references are
 allowed, unlike Brief Sources. Search and the model share the existing generation
-timeout. Disabled stages do not contact Exa. Opt-in works without a feature flag
-and is available to every learner. `EXA_API_KEY` is required only when search is
+timeout. Disabled stages do not contact Exa. Opt-in is available to every
+learner. `EXA_API_KEY` is required only when search is
 enabled; startup still succeeds without it. Search outages (including a missing
 key) fail generation retryably rather than silently falling back. A successful
 search with no useful documents allows ordinary generation. There are no new
@@ -274,7 +272,7 @@ disclosed). Same **trigger + poll** model: `POST /lessons/{id}/generate` returns
 | `GET` | `/api/v1/lessons/{id}` | — | `200` | Poll target. Body below. The poll is itself a trigger: it spawns the idempotent resume **and** refills the prefetch window, so *viewing* a lesson advances prefetch (§5.4). `generation_state` is effective (a stale `generating` reads as `failed`); `unlock_state` is derived (`locked`/`available`/`complete`). |
 | `POST` | `/api/v1/lessons/{id}/generate` | — | `202 {id}` | Ensure/retry this lesson's generation (also refills the prefetch window). Rate-limited by the daily lesson cap (`check_lesson_generation`, `RATE_LIMIT_LESSON_GENERATIONS_PER_DAY`, default 100; admins exempt) → `429 rate_limited` at the cap. Note this cap (100) is now **below** `MAX_LESSONS_PER_PATH` (200): a learner working through a maximal path spans more than one day of lesson-generation quota — accepted, not a bug (the cap bounds daily spend, not path completion speed). Chain-head gated (§5.2/§5.5): it *ensures* a reached `ungenerated` lesson and *retries* a `failed` one only when all predecessors are `generated`; a trigger on a `generated` or non-chain-head lesson still returns `202` but only advances the window. |
 | `POST` | `/api/v1/lessons/{id}/attempt` | `{selected_index, reasoning?}` | `200` | Record the Attempt (first-wins) and grade it server-side. Gates on *not locked*, **not** available-only: **locked → `403`**, but a **complete** lesson stays attemptable (a learner may complete a lesson and still answer its Quick check — completion is orthogonal to the Attempt). An ungenerated lesson (no Quick check yet) → `409 conflict`. Returns `AttemptResult` (below) — the reveal boundary. A second submit never overwrites the first: the response is the first Attempt's Outcome, re-derived from its stored index (the `attempts.is_correct` column is a metrics cache, never trusted — AL-012). `reasoning` (≤ 1000 chars) is stored only with the first Attempt and only when `quick_check.asks_reasoning`; it is graded inside this request, after the Attempt commits. |
-| `POST` | `/api/v1/lessons/{id}/reasoning/follow-up` | `{answer}` | `200` | Answer the reasoning grader's one follow-up question (≤ 1000 chars); returns `AttemptResult`. `404` when the `explain_checks` flag is off for this learner; locked → `403`; `409` when there is nothing to answer (no Attempt, no Reasoning, or no follow-up asked). Only the first answer is kept; a repeat returns the same result. |
+| `POST` | `/api/v1/lessons/{id}/reasoning/follow-up` | `{answer}` | `200` | Answer the reasoning grader's one follow-up question (≤ 1000 chars); returns `AttemptResult`. Locked → `403`; `409` when there is nothing to answer (no Attempt, no Reasoning, or no follow-up asked). Only the first answer is kept; a repeat returns the same result. |
 | `POST` | `/api/v1/lessons/{id}/complete` | — | `200 {id, unlock_state, path_completion, milestones}` | Mark complete (non-gating; orthogonal to the Quick-check Outcome). Optional `tz_offset_minutes` query uses the client's `getTimezoneOffset()` convention, -900…900, default 0 for older clients; invalid offsets → `422`. Only the **available** lesson may be completed (AL-012): **locked → `403`**; already-**complete → idempotent `200`** no-op (no re-stamp, empty milestones). On success the prefetch window advances after commit. `path_completion` is non-null when the path has no incomplete lesson left; `milestones` contains only newly earned recognition — see below. |
 
 **`GET /api/v1/lessons/{id}` body.**
@@ -438,16 +436,6 @@ Session-cookie protected (`401` via the shared envelope when anonymous). Address
 by UUID; another learner's path or message reads/acts as `404` (existence not
 disclosed) — Phase 1's conventions verbatim.
 
-**The whole surface is feature-flagged.** Every route below sits behind a
-router-level `require_tutor_enabled` dependency: when the `tutor` flag (see
-*Feature flags* below) resolves **off** for the caller, the route answers `404`
-— for that account the tutor does not exist. `404`, not `403`, for the same
-reason ownership failures are: `403` would confirm the feature exists. The gate
-runs *after* authentication, so an anonymous request is still `401`. This is
-what let Phase 2 merge and deploy dark while admins (`ADMIN_DEFAULT_FLAGS`)
-dogfooded it in production; AL-270 launched it by flipping the code default on,
-and the gate now only fires for an account with an explicit `off`.
-
 | Method | Path | Body | Success | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | `POST` | `/api/v1/paths/{id}/conversation/messages` | `{lesson_id, content, source?, model?}` | `200 text/event-stream` | **Send a turn** and stream the reply (§5.4). `content` ≤ 2000 chars; `source` is `typed` (default) or `suggestion` — a suggestion sends as if typed. `model` is the **admin-only per-message model override**: `403 forbidden` for a non-admin (checked *before* the allowlist, so a non-admin never learns its shape), `422 validation_error` off the shared `MODEL_ALLOWLIST`, resolved per request and **persisted nowhere**. Pre-stream failures are ordinary JSON error envelopes: `401`, `404` (path not the caller's, or the lesson not on this path), `409 conflict` (the lesson has no generated content — lesson scope is empty until a Read passage exists; or a reply is already in flight on this conversation), `422`, `429 rate_limited` (the tutor daily cap, `RATE_LIMIT_TUTOR_MESSAGES_PER_DAY` — **disabled at its default of 0**, so `429` is unreachable on the default configuration; admins are exempt regardless). **SSE starts only once the turn is admitted**, so a `200` means the turn is running, not that it succeeded. |
@@ -519,15 +507,6 @@ the shared envelope when anonymous); address by UUID; another learner's path
 reads/acts as `404` (existence not disclosed) — Phase 1's conventions verbatim,
 and the transport is the tutor's §5.4 stream **plus one named event**.
 
-**The whole surface is feature-flagged.** Every route below sits behind a
-router-level `require_shaping_enabled` dependency: when the `shaping` flag (see
-*Feature flags* below) resolves **off** for the caller, the route answers `404`
-— for that account shaping does not exist. It is a **separate** key from
-`tutor`: the two surfaces launch and can be killed independently (the in-lesson
-tutor's launch was AL-270, shaping's AL-370). Both are now launched and default
-on; shaping spent 2B's build-out dark behind this key while admins dogfooded it —
-see [*Launching a flagged phase*](deploy.md#launching-a-flagged-phase-al-270--al-370).
-
 **One shaping thread per path, one tutor thread per lesson.** The routes below
 reach only the path's `shaping` conversation. Tutor reads and clears use
 `/lessons/{id}/conversation`; neither rail shows the other's turns, and clearing
@@ -538,7 +517,7 @@ at all (the column is `NULL`; migration `0006`).
 
 | Method | Path | Body | Success | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| `POST` | `/api/v1/paths/{id}/shaping/conversation/messages` | `{content, source?, model?}` | `200 text/event-stream` | **Send a shaping turn** and stream the reply (§5.4). No `lesson_id` — shaping is about the path as a whole. `content` ≤ 2000 chars; `source` is `typed` (default) or `suggestion`. `model` is the **admin-only per-message override** over the app-wide `MODEL_DEFAULT`: `403 forbidden` for a non-admin (checked *before* the allowlist), `422 validation_error` off the shared `MODEL_ALLOWLIST`, resolved per request and **persisted nowhere**. Pre-stream failures are ordinary JSON error envelopes: `401`, `404` (path not the caller's, or the flag is off), **`409 conflict` when the path is not `ready`** (there is no structure to shape yet — PRD §5.1, server-enforced) or when a reply is already in flight on this shaping conversation, `422`, `429 rate_limited` (`RATE_LIMIT_SHAPING_MESSAGES_PER_DAY` — **disabled at its default of 0**, so `429` is unreachable on the default configuration; admins are exempt regardless). **SSE starts only once the turn is admitted.** |
+| `POST` | `/api/v1/paths/{id}/shaping/conversation/messages` | `{content, source?, model?}` | `200 text/event-stream` | **Send a shaping turn** and stream the reply (§5.4). No `lesson_id` — shaping is about the path as a whole. `content` ≤ 2000 chars; `source` is `typed` (default) or `suggestion`. `model` is the **admin-only per-message override** over the app-wide `MODEL_DEFAULT`: `403 forbidden` for a non-admin (checked *before* the allowlist), `422 validation_error` off the shared `MODEL_ALLOWLIST`, resolved per request and **persisted nowhere**. Pre-stream failures are ordinary JSON error envelopes: `401`, `404` (path not the caller's), **`409 conflict` when the path is not `ready`** (there is no structure to shape yet — PRD §5.1, server-enforced) or when a reply is already in flight on this shaping conversation, `422`, `429 rate_limited` (`RATE_LIMIT_SHAPING_MESSAGES_PER_DAY` — **disabled at its default of 0**, so `429` is unreachable on the default configuration; admins are exempt regardless). **SSE starts only once the turn is admitted.** |
 | `GET` | `/api/v1/paths/{id}/shaping/conversation` | — | `200 {messages: [...]}` | The path's whole shaping thread, oldest first. Each message: `{id, role, content, proposal, created_at}` — **no lesson fields**. `proposal` is non-null only on a tutor message that made one, and carries the stored payload plus its **derived** `resolution` (below). **`200` with an empty list when no conversation exists** (created lazily on the first completed turn) — never `404`. Readable on a non-`ready` path: the `ready` rule bounds *sending*. **Unpaginated this phase** (accepted risk, TDD §14). |
 | `DELETE` | `/api/v1/paths/{id}/shaping/conversation` | — | `204` | **New conversation** (PRD §5.8): drops the shaping conversation row; `ON DELETE CASCADE` removes its messages. **Idempotent**. Touches no Phase 1 state, and does not touch the in-lesson thread. **The Change history survives it** — `path_changes` hangs off the path and its `message_id` is `ON DELETE SET NULL`, so clearing the thread nulls the reference and keeps every row (an applied Change is real path structure; "new conversation" is not "undo everything"). Never refunds quota (the shaping cap is disabled at its default of 0, so there are no usage rows to refund). |
 
@@ -598,8 +577,7 @@ either is the text the learner read.
 
 ### Apply, Undo & the Change history (AL-321, TDD §5.6–§5.8)
 
-The write half of the shaping surface, on the same router and behind the same
-`shaping` flag. **Apply is the only write path into path structure outside
+The write half of the shaping surface, on the same router. **Apply is the only write path into path structure outside
 Phase 1's generation pipeline**, and only from a stored, re-validated Proposal on
 an explicit learner tap — never inferred from conversation text.
 
@@ -688,9 +666,7 @@ expected next step.
 ## Starting points (`/api/v1`)
 
 Session-cookie protected. **Starting point** (docs/prds/starting-point.md): a few
-questions on New path, before Build, that show where the learner starts. The
-whole router is behind the `starting_point` flag (`404` when off; dark, on for
-admins). Neither route creates or changes a path: the result proposes a Level
+questions on New path, before Build, that show where the learner starts. Neither route creates or changes a path: the result proposes a Level
 and Guidance lines that the client copies into the form only on "Use these",
 and nothing on a path refers to it. Each check reads the learner's **About you**.
 
@@ -709,8 +685,8 @@ Session-cookie protected; every route reads or writes only the caller's own acco
 | ------ | ---- | ---- | ------- | ----- |
 | `GET` | `/api/v1/about-you` | — | `200 {about_you}` | The learner's **About you** (CONTEXT.md), or `null`. |
 | `PUT` | `/api/v1/about-you` | `{about_you}` | `200 {about_you}` | Required, nullable: a string (stripped, 1–2000 chars) replaces it, `null` clears it. **Forward-only**: nothing regenerates; generation reads it when each outline, lesson, tutor or shaping turn runs. |
-| `GET` | `/api/v1/learning-summary` | — | `200` | `{state, facts, summary, written_at, min_lessons_complete}`. `state` is `too_early` \| `none` \| `generating` \| `ready` \| `failed`; a run stalled past `GENERATION_STALE_AFTER` reads as `failed`. `facts` (`lessons_complete`, `paths`, `beats`) is counted on every read. `summary` is the last written `{areas, suggestions}` and survives a failed or in-flight refresh. Behind the `learning_summary` flag (`404` when off). |
-| `POST` | `/api/v1/learning-summary` | — | `202` | Trigger + poll: claims the account's summary and starts a run, answering with the `GET` body. A trigger while a run is in flight starts nothing. `409 not_enough_progress` under 3 completed lessons; `429 rate_limited` within 2 minutes of the last write. Flag-gated like `GET`. |
+| `GET` | `/api/v1/learning-summary` | — | `200` | `{state, facts, summary, written_at, min_lessons_complete}`. `state` is `too_early` \| `none` \| `generating` \| `ready` \| `failed`; a run stalled past `GENERATION_STALE_AFTER` reads as `failed`. `facts` (`lessons_complete`, `paths`, `beats`) is counted on every read. `summary` is the last written `{areas, suggestions}` and survives a failed or in-flight refresh. |
+| `POST` | `/api/v1/learning-summary` | — | `202` | Trigger + poll: claims the account's summary and starts a run, answering with the `GET` body. A trigger while a run is in flight starts nothing. `409 not_enough_progress` under 3 completed lessons; `429 rate_limited` within 2 minutes of the last write. |
 
 `/new` accepts `topic`, `level`, `guidance` and `teaching_style` search params, and `/beats/new` accepts `topic` and `level`, as editable starting values; the summary's suggestions link there. With any of them, `/new` opens straight on the form; a bare `/new` opens on the idea step (see Path drafts above).
 
@@ -723,14 +699,6 @@ into a single payload (TDD D4) — a `GROUP BY` over `lessons.completed_at`
 the shared envelope when anonymous); scoped to the caller's own completions by
 the query's own `paths.user_id` predicate, so there is no ownership parameter to
 get wrong.
-
-**The whole surface is feature-flagged.** The single route sits behind a
-router-level `require_streaks_enabled` dependency: when the `streaks` flag (see
-*Feature flags* below) resolves **off** for the caller, it answers `404` — for
-that account the surface does not exist. It shipped dark, the same playbook
-`tutor`/`shaping` used — admins dogfooding it in production while it was off for
-everyone else — and is now **launched**: the code default is on, so the gate is
-open for every learner and the flag is a kill switch.
 
 | Method | Path | Query | Success | Notes |
 | ------ | ---- | ----- | ------- | ----- |
@@ -792,13 +760,7 @@ paths get the ordinary not-found behavior. The historical contract is in the
 
 Session-cookie protected (`401` via the shared envelope when anonymous). All
 addressing is by UUID; another learner's Beat or Brief reads as `404` (never
-`403` — its existence is not disclosed). **The whole surface is
-feature-flagged, router-level** (TDD D12): every route below sits behind a
-single `analyst` flag gate. On (the code default — Phase 6 is launched), so a
-fresh clone and every learner see the surface with no configuration; off →
-`404` on every route, before any work. See the
-[Feature flags](#feature-flags-admin-apiv1admin-al-203) section's
-registered-flags table below.
+`403` — its existence is not disclosed).
 
 **Beats** (CONTEXT.md: *Beat* — a standing research assignment). `POST
 /beats` both deploys the Beat and claims its first research run in the same
@@ -890,8 +852,8 @@ never turns a read into `429`. Failed work requires explicit retry; refused work
 remains terminal; interrupted stale claims are recovered with the existing
 atomic claim and fencing protocol. See [Scheduled machines](deploy.md#scheduled-machines).
 
-**Wire codes (Analyst):** `401 unauthenticated` · `404 not_found` (flag off,
-before any work; or an unowned/unknown Beat or Brief) · `422 validation_error`
+**Wire codes (Analyst):** `401 unauthenticated` · `404 not_found` (an
+unowned or unknown Beat or Brief) · `422 validation_error`
 (a bad `anchor_weekday`, an out-of-range `tz_offset_minutes`, or an
 unrecognized read-ping `marker`) · `429 rate_limited` (the **stock** Beat cap
 on `POST /beats`, **or** the daily research cap on `POST /beats/{id}/retry`
@@ -900,10 +862,7 @@ never surfaces on the wire).
 
 ## Public profiles (`/api/v1`, [TDD](tdds/public-profiles.md))
 
-On by default; the `public_profiles` flag is the kill switch. It is resolved
-for the **profile's owner**, so a public read of an owner without it is `404`,
-and every owner route below is `404` for a caller without it. Nothing is public
-until a learner turns their profile on and shares an item; both start off.
+Nothing is public until a learner turns their profile on and shares an item; both start off.
 
 ### Public reads (`/api/v1/public`, anonymous)
 
@@ -951,7 +910,7 @@ path_id}` (or `beat_id`) naming the path or Beat a Copy started from, or `null`.
 /api/v1/beats` an optional `source_beat_id`. They are **credit only**: nothing
 is read from the source, so the request's own topic, level, guidance and
 teaching style are what generate. The id is stored only when the source is
-Shared on a public profile whose owner has the flag; otherwise it is dropped
+Shared on a public profile; otherwise it is dropped
 silently and the create succeeds. `source` is resolved on every read through the
 same chain, so it turns `null` once the source stops being Shared, and the
 foreign key is `ON DELETE SET NULL`.
@@ -981,71 +940,16 @@ Every `/api/*` and `/auth/*` response defaults to `Cache-Control: no-store`
 (a route may set its own); the session probe is `private, no-store`. Nothing in
 front of the app may cache an `/api` response (Constitution §1).
 
-## Feature flags (admin) (`/api/v1/admin`, AL-203)
-
-Flags are **defined in code** (`services/feature_flags.py`); the database stores
-only per-user *exceptions*. Resolution order, highest first:
-
-**per-user override > `FEATURE_FLAG_DEFAULTS` > admin default > code default.**
-
-(The module docstring in `services/feature_flags.py` is the authoritative
-statement; this section restates it for API readers.) Each step is consulted only
-when the one above it is silent — in particular the **admin default applies only
-to flags `FEATURE_FLAG_DEFAULTS` does not mention**, so an explicit
-`FEATURE_FLAG_DEFAULTS=tutor:off` is a real kill switch that reaches admins too;
-an admin who wants to keep dogfooding takes a per-user override, which still wins
-over everything.
-
-Keys outside the code registry — a stale `FEATURE_FLAG_DEFAULTS` entry, a row for
-a deleted flag — are ignored everywhere, so removing a flag is a pure code change
-with no data migration.
-
-Every route below is **admin-only** (email domain in `ADMIN_EMAIL_DOMAINS`;
-anonymous → `401`, signed-in non-admin → `403`). Regular learners never call
-them: they receive their resolved map on the session probe (below).
-
-| Method | Path | Body | Success | Notes |
-| ------ | ---- | ---- | ------- | ----- |
-| `GET` | `/api/v1/admin/feature-flags` | — | `200 {flags: [...]}` | Every registered flag, sorted by key: `{key, enabled_default, override_count}`. `enabled_default` is the **global** default (code default with `FEATURE_FLAG_DEFAULTS` applied) — not the admin baseline, which is a property of the reader. `override_count` counts per-user override rows. |
-| `PUT` | `/api/v1/admin/feature-flags/{flag_key}/users/{user_id}` | `{enabled}` | `200 {flag_key, user_id, enabled}` | Force the flag on/off for one learner. Upsert: a repeat `PUT` updates in place (never a second row). `404` for an unregistered `flag_key` or an unknown `user_id`. |
-| `DELETE` | `/api/v1/admin/feature-flags/{flag_key}/users/{user_id}` | — | `204` | Clear the override so the default applies again. **Idempotent** — clearing an absent override is still `204`. `404` only for an unregistered `flag_key`. |
-
-**Session delivery.** `GET /api/v1/auth/session` carries the signed-in learner's
-resolved map as `user.feature_flags` (`{"tutor": false}`), so gating a surface
-costs no extra request. The frontend reads it through `useFeatureFlag(key)`
-(`lib/feature-flags.ts`), which resolves an unknown or not-yet-loaded key to
-**off** — a gate never flashes open before the session lands.
-
-**Registered flags.**
-
-| Key | Code default | Admin default | Purpose |
-| --- | ------------ | ------------- | ------- |
-| `tutor` | **on** | on (redundantly — the code default already carries it) | The Phase 2 in-lesson tutor — the rail, its API, and its stream. Shipped **dark** at `off` through Phase 2's build-out (epic #82 amendment 1) while admins dogfooded it; **launched at AL-270**, which flipped this code default on. Kill it without a code deploy with `FEATURE_FLAG_DEFAULTS=tutor:off`. |
-| `shaping` | **on** | on (redundantly, as above) | Phase 2B shaping — the shaping rail, its API and its stream, and the apply/undo endpoints. Same history on its own key (epic #114, adopted convention 1): dark through 2B's build-out, **launched at AL-370**. Independent of `tutor`, so either can be killed without disturbing the other. |
-| `streaks` | **on** | on (redundantly, as above) | Phase 5 streaks — `GET /progress/summary` and everything under it (see [Progress](#progress-apiv1-phase-5-tdd-546)). Same history again on its own key (TDD D7): dark at `off` through the slice's build-out while admins dogfooded it, then **launched** by flipping this code default on, exactly as AL-270/AL-370 did. Kill it with `FEATURE_FLAG_DEFAULTS=streaks:off`. |
-| `analyst` | **on** | on (redundantly, as above) | Phase 6 — every route under [Analyst](#analyst-apiv1-al-522-issue-172-phase-6-tdd-6) (Beats, Briefs). Shipped dark at `off` through build-out while admins dogfooded it, then launched by flipping its code default on. Kill it without a code deploy with `FEATURE_FLAG_DEFAULTS=analyst:off`. |
-| `public_profiles` | **on** | on (by the code default) | [Public profiles](#public-profiles-apiv1-tdd) — the public reads and the owner routes. Shipped on: nothing is public until a learner opts in. Resolved for the profile's **owner** on public reads. Kill it with `FEATURE_FLAG_DEFAULTS=public_profiles:off`. |
-
-**Operating it.** `FEATURE_FLAG_DEFAULTS` is a comma-separated list of
-`key:on` / `key:off` entries (`FEATURE_FLAG_DEFAULTS="tutor:on"`). Malformed and
-unknown entries are dropped rather than raising — it is a knob turned under
-pressure, and a typo must not keep the app from booting. Per-user overrides still
-win over it, so flipping the global default does not disturb anyone holding one;
-the admin baseline does **not** — an entry here is the last word for everyone
-without an override.
-No product events are emitted for admin flag ops (structlog only): these are
-operator actions, not learner behaviour, and PRD §5.7's event set is unchanged.
-
 ## Model key (`/api/v1/model-key`, [model-keys.md](model-keys.md))
 
-The learner's OpenRouter key, which pays for their model calls while their
-`model_keys` flag is on (`404` when off). **Browser session only**: any
+The learner's OpenRouter key, which pays for all their model calls; there is no
+shared key. **Browser session only**: any
 `Authorization` header is `403 browser_session_required`. Writes check the
 origin. The key is accepted once and never returned.
 
 | Route | Does |
 | --- | --- |
-| `GET /api/v1/model-key` | `{source, hint, limit_usd, limit_reset}`: `source` is `own`, `provisioned` or `null`; `hint` is the key's last four characters. |
+| `GET /api/v1/model-key` | `{available, source, hint, limit_usd, limit_reset}`: `available` is `false` while `MODEL_KEY_ENCRYPTION_KEY` is unset (no key can be saved); `source` is `own`, `provisioned` or `null`; `hint` is the key's last four characters. |
 | `PUT /api/v1/model-key` | Body `{key}`. Checks the key with OpenRouter (`GET /api/v1/key`), then stores it encrypted, replacing an own key. Returns the same shape as `GET`. |
 | `DELETE /api/v1/model-key` | Removes an own key. Returns the empty shape. |
 | `GET /api/v1/model-key/usage` | Spend read live from OpenRouter: `usd_today`, `usd_week`, `usd_month`, `usd_total`, `limit_usd`, `remaining_usd`, `limit_reset`, or `{source: null}` without a key. |
@@ -1055,6 +959,19 @@ Refusals carry a `reason` in `error.details`: `model_key_invalid` (422, not an
 management key), `model_key_provisioned` (409, a provided key can't be changed
 here), `model_key_unreadable` (409), `model_key_unavailable` (502, OpenRouter
 unreachable) and `model_keys_unconfigured` (503, no `MODEL_KEY_ENCRYPTION_KEY`).
+
+**Without a key.** `GET /api/v1/auth/session` carries `user.has_model_key`:
+whether the learner has a key Aleph can read. When it is false, every route that
+starts AI work answers `409 conflict` with `details.reason: model_key_required`
+before anything starts, and the client prompts the learner to add a key in
+Settings → AI key: `POST /paths`, `POST /paths/{id}/retry`,
+`POST /lessons/{id}/generate`, `POST /lessons/{id}/reasoning/follow-up`, the
+tutor and shaping sends, `POST /path-drafts` and `/path-drafts/questions`,
+`POST /starting-points` and its answers, `POST /beats`, `POST /beats/{id}/retry`
+and `POST /learning-summary`. Reads keep working. Quick checks stop asking for a
+Reasoning (`asks_reasoning: false`), background generation and the hourly Beat
+tick skip that learner's work without claiming it, and it resumes once they add
+a key.
 
 ## Report bug (`/api/v1/bug-reports`)
 
@@ -1086,8 +1003,7 @@ messages. The note stays in the database and is not logged.
 `POST /mcp` is a stateless Model Context Protocol server, and its tools forward
 to the `/api/v1` routes above. It accepts only Aleph's own bearer tokens (no
 cookie, no OIDC token): an **API key** from Settings, or the access token of a
-**connection** an MCP client made through Aleph's OAuth flow. It's gated by the
-`mcp` feature flag (on for every learner by default, `404` when off). API keys and
+**connection** an MCP client made through Aleph's OAuth flow. API keys and
 connections are listed at `GET /api/v1/api-keys` (`{keys, connections}`),
 created at `POST /api/v1/api-keys` and revoked or disconnected at
 `DELETE /api/v1/api-keys/{id}`, from a browser session only. A connection

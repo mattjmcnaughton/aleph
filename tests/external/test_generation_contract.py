@@ -11,7 +11,8 @@ it (``just gate`` / ``test-integration`` / ``test-e2e`` target the other
 
 **Marker convention for this directory:** every test under ``tests/external/``
 is tagged ``@pytest.mark.external`` and must be **keyless-safe** — it skips
-cleanly when ``OPENROUTER_API_KEY`` is unset, so ``just test-external`` can be
+cleanly when ``OPENROUTER_API_KEY`` (the developer's own key, read from the
+environment by the test, never by the app) is unset, so ``just test-external`` can be
 invoked without credentials (it just skips) and never hangs or spends money by
 accident. When a key is present it lifts the model-request guard locally with
 ``override_allow_model_requests(True)``.
@@ -24,7 +25,10 @@ drives them, minus persistence.
 
 from __future__ import annotations
 
+import os
+
 import pytest
+from pydantic import SecretStr
 from pydantic_ai.models import override_allow_model_requests
 
 from aleph.agents.lesson import (
@@ -41,7 +45,7 @@ from aleph.agents.outline import (
     build_outline_agent,
 )
 from aleph.config import settings
-from aleph.services.openrouter import resolve_model
+from aleph.services.openrouter import resolve_model, use_model_key
 
 _TOPIC = "Introduction to Rust ownership and borrowing"
 _LEVEL = "beginner"
@@ -50,10 +54,13 @@ _LEVEL = "beginner"
 @pytest.mark.external
 @pytest.mark.anyio
 async def test_live_outline_then_lesson_round_trip() -> None:
-    if not settings.openrouter_api_key:
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not key:
         pytest.skip("OPENROUTER_API_KEY is unset; skipping live provider contract test")
 
-    with override_allow_model_requests(True):
+    # The app has no shared key; this test binds the developer's own, the way
+    # ``services/model_keys`` binds a learner's.
+    with override_allow_model_requests(True), use_model_key(SecretStr(key)):
         # --- outline: one live round trip -------------------------------------
         outline_run = await build_outline_agent().run(
             _TOPIC,

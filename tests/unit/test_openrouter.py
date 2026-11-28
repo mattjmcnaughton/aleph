@@ -33,12 +33,12 @@ def test_model_label_falls_back_to_the_id() -> None:
 
 
 def test_builder_caches_per_model_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(openrouter.settings, "openrouter_api_key", "sk-test")
     monkeypatch.setattr(openrouter, "_model_cache", {})
 
-    first = build_openrouter_model("anthropic/claude-sonnet-5.5")
-    second = build_openrouter_model("openai/gpt-6.2-sol")
-    again = build_openrouter_model("anthropic/claude-sonnet-5.5")
+    with use_model_key(SecretStr("sk-or-test")):
+        first = build_openrouter_model("anthropic/claude-sonnet-5.5")
+        second = build_openrouter_model("openai/gpt-6.2-sol")
+        again = build_openrouter_model("anthropic/claude-sonnet-5.5")
 
     # Distinct ids get distinct models; the same id reuses the cached instance
     # (the provider owns an httpx pool, so identity matters, not just equality).
@@ -51,11 +51,11 @@ def test_builder_caches_per_model_id(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_resolve_model_returns_cached_openrouter_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(openrouter.settings, "openrouter_api_key", "sk-test")
     monkeypatch.setattr(openrouter, "_model_cache", {})
 
-    first = resolve_model("anthropic/claude-sonnet-5.5")
-    again = resolve_model("anthropic/claude-sonnet-5.5")
+    with use_model_key(SecretStr("sk-or-test")):
+        first = resolve_model("anthropic/claude-sonnet-5.5")
+        again = resolve_model("anthropic/claude-sonnet-5.5")
 
     assert isinstance(first, OpenAIChatModel)
     assert first is again
@@ -71,32 +71,21 @@ def test_resolve_stub_is_the_same_instance_each_time() -> None:
     assert resolve_model(STUB_MODEL_ID) is resolve_model(STUB_MODEL_ID)
 
 
-def test_a_bound_key_builds_its_own_model_and_unbinds(
+def test_each_key_gets_its_own_model_and_none_bound_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A learner's key gets a model of its own, never the shared key's, and
-    only inside its block."""
-    monkeypatch.setattr(openrouter.settings, "openrouter_api_key", "sk-shared")
+    """There is no shared key: a model is built only inside a key's block."""
     monkeypatch.setattr(openrouter, "_model_cache", {})
-    shared = build_openrouter_model("openai/gpt-6-luna")
-    with use_model_key(SecretStr("sk-or-learner-key")):
-        learner = build_openrouter_model("openai/gpt-6-luna")
-    assert learner is not shared
-    assert learner.client.api_key == "sk-or-learner-key"
-    assert shared.client.api_key == "sk-shared"
-    assert build_openrouter_model("openai/gpt-6-luna") is shared
-
-
-def test_a_bound_refusal_raises_instead_of_using_the_shared_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(openrouter.settings, "openrouter_api_key", "sk-shared")
-    monkeypatch.setattr(openrouter, "_model_cache", {})
-    with (
-        use_model_key(ModelKeyRequiredError("add a key")),
-        pytest.raises(ModelKeyRequiredError, match="add a key"),
-    ):
-        resolve_model("openai/gpt-6-luna")
+    with use_model_key(SecretStr("sk-or-learner-a")):
+        a = build_openrouter_model("openai/gpt-6-luna")
+    with use_model_key(SecretStr("sk-or-learner-b")):
+        b = build_openrouter_model("openai/gpt-6-luna")
+    assert a is not b
+    assert (a.client.api_key, b.client.api_key) == (
+        "sk-or-learner-a",
+        "sk-or-learner-b",
+    )
+    with pytest.raises(ModelKeyRequiredError):
+        build_openrouter_model("openai/gpt-6-luna")
     # The stub bills nobody, so it never needs a key.
-    with use_model_key(ModelKeyRequiredError("add a key")):
-        assert isinstance(resolve_model(STUB_MODEL_ID), FunctionModel)
+    assert isinstance(resolve_model(STUB_MODEL_ID), FunctionModel)

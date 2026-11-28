@@ -13,7 +13,6 @@ import { BuildsOnLine } from "../components/builds-on-line";
 import { Markdown } from "../components/markdown";
 import { StateCard } from "../components/state-card";
 import { formatBriefDate } from "../lib/beats";
-import { useFeatureFlag } from "../lib/feature-flags";
 
 export const Route = createFileRoute("/briefs/$briefId")({
   component: BriefView,
@@ -33,10 +32,9 @@ export const Route = createFileRoute("/briefs/$briefId")({
 // nothing and cost a divergence — both mutations below only invalidate.
 function BriefView() {
   const { briefId } = Route.useParams();
-  const analystEnabled = useFeatureFlag("analyst");
   const queryClient = useQueryClient();
 
-  const briefQuery = useQuery(briefQueryOptions(briefId, analystEnabled));
+  const briefQuery = useQuery(briefQueryOptions(briefId));
   const detail = briefQuery.data;
 
   // The read ping (D11, TDD §6/§9): `opened` on mount, `sources` once on
@@ -98,25 +96,6 @@ function BriefView() {
     openedFiredForRef.current.add(detail.id);
     pingRead({ marker: "opened" });
   }, [detail, pingRead]);
-
-  // A direct/deep link with the flag off (D12: the whole surface is a
-  // router-level gate server-side, `404` on every route) — the
-  // `beats.$beatId.tsx` FIX 3 dead-end shape, restated here: without this,
-  // `briefQueryOptions`' `skipToken` means `briefQuery.data` never resolves
-  // and `isError` never flips true, so `LoadingState` below would render
-  // "Loading your Brief…" forever instead of a real dead end.
-  if (!analystEnabled) {
-    return (
-      <main className="page">
-        <StateCard testid="brief-unavailable">
-          <h2 className="text-lg font-semibold">This Brief isn't available.</h2>
-          <p className="mx-auto mt-2 max-w-[24rem] text-sm leading-6 text-mist">
-            Head back home — there's nothing to read from here.
-          </p>
-        </StateCard>
-      </main>
-    );
-  }
 
   return (
     <main className="page">

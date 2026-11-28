@@ -1,12 +1,16 @@
 import { API_V1_BASE, apiFetch, apiV1Path } from "./api";
 
-// The learner's OpenRouter key (docs/model-keys.md): behind the `model_keys`
-// flag, browser session only. The key is sent once and never comes back; reads
-// show its last four characters and the spend OpenRouter reports for it.
+// The learner's OpenRouter key (docs/model-keys.md): required for every AI
+// feature, browser session only. The key is sent once and never
+// comes back; reads show its last four characters and the spend OpenRouter
+// reports for it.
 
 export type ModelKeySource = "own" | "provisioned";
 
 export interface ModelKey {
+  /** False while the server cannot store keys (no encryption key set); a save
+   *  then answers 503 `model_keys_unconfigured`. */
+  available: boolean;
   source: ModelKeySource | null;
   hint: string | null;
   /** A decimal string, provisioned keys only. */

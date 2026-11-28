@@ -6,7 +6,7 @@ import { SectionHeader } from "../components/section-header";
 import { PRIMARY_CTA, SECONDARY_CTA, StateCard } from "../components/state-card";
 import { Workspace } from "../components/workspace";
 import { ApiError } from "../lib/api";
-import { useFeatureFlag } from "../lib/feature-flags";
+import { sessionQueryOptions } from "../lib/auth";
 import {
   MODEL_KEY_QUERY_KEY,
   MODEL_KEY_USAGE_QUERY_KEY,
@@ -19,9 +19,10 @@ import {
 } from "../lib/model-key";
 
 // Settings → AI key (docs/model-keys.md), after accanto's Agent model key: the
-// learner's OpenRouter key pays for their paths, lessons and Tutor replies.
-// The key is sent once and never shown again; only its last four characters
-// and the spend OpenRouter reports come back.
+// learner's own OpenRouter key pays for their paths, lessons, Tutor replies and
+// Briefs, and Aleph's AI runs on nothing else. The key is sent once and never
+// shown again; only its last four characters and the spend OpenRouter reports
+// come back.
 
 export const Route = createFileRoute("/settings/model-key")({ component: ModelKeyPage });
 
@@ -32,7 +33,6 @@ const RESET_LABEL: Record<string, string> = {
 };
 
 function ModelKeyPage() {
-  const enabled = useFeatureFlag("model_keys");
   return (
     <Workspace testid="model-key-settings" width="lesson">
       <Breadcrumbs current="AI key" />
@@ -40,15 +40,10 @@ function ModelKeyPage() {
       <h1 className="mt-2 page-title">AI key</h1>
       <p className="mt-3 text-base leading-6 text-mist">
         Aleph writes your paths, lessons, Tutor replies and Briefs with AI models through
-        OpenRouter. Your OpenRouter key pays for them.
+        OpenRouter, and runs only on your own OpenRouter key: until you add one, Aleph's AI features
+        are off.
       </p>
-      {enabled ? (
-        <ModelKeySettings />
-      ) : (
-        <StateCard testid="model-key-unavailable" spacing="mt-7">
-          <p className="text-sm text-mist">AI keys aren't available yet.</p>
-        </StateCard>
-      )}
+      <ModelKeySettings />
     </Workspace>
   );
 }
@@ -60,7 +55,7 @@ function status(key: ModelKey): string {
     const period = key.limit_reset ? RESET_LABEL[key.limit_reset] : "in total";
     return `A key provided for you ending ${key.hint}, up to ${limit} ${period}.`;
   }
-  return "No key yet. Add your OpenRouter key to keep using Aleph's AI.";
+  return "No key yet. Add your OpenRouter key to use Aleph's AI.";
 }
 
 function ModelKeySettings() {
@@ -69,6 +64,10 @@ function ModelKeySettings() {
   const [value, setValue] = useState("");
   const [message, setMessage] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: MODEL_KEY_QUERY_KEY });
+  // The session's `has_model_key` drives the app-wide key prompt: refetch it
+  // whenever the key changes so the prompt comes and goes with it.
+  const refreshSession = () =>
+    queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey });
 
   const save = useMutation({
     mutationFn: saveModelKey,
@@ -77,6 +76,7 @@ function ModelKeySettings() {
       setValue("");
       setMessage("Key saved. Your AI requests now use it.");
       void refresh();
+      void refreshSession();
     },
     onError: (error) =>
       setMessage(error instanceof ApiError ? error.message : "The key was not saved. Try again."),
@@ -87,6 +87,7 @@ function ModelKeySettings() {
     onSuccess: () => {
       setMessage("Key removed. Add a key to use Aleph's AI again.");
       void refresh();
+      void refreshSession();
     },
     onError: () => setMessage("Removing was not confirmed. Reload the page before trying again."),
   });
@@ -103,6 +104,16 @@ function ModelKeySettings() {
   }
   if (!key.data) return <p className="mt-7 text-sm text-mist">Loading…</p>;
   const current = key.data;
+  if (!current.available) {
+    return (
+      <StateCard testid="model-key-unavailable" spacing="mt-7">
+        <p className="text-sm font-semibold text-porcelain">AI keys aren't available yet.</p>
+        <p className="mt-1 text-sm text-mist">
+          Aleph's AI features need your own key, so they stay off until you can add one here.
+        </p>
+      </StateCard>
+    );
+  }
 
   return (
     <>

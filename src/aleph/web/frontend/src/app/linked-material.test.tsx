@@ -1,8 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
+import { API_V1_BASE } from "../lib/api";
 import { createPathBodies } from "../mocks/paths";
 import { server } from "../mocks/server";
 import { App } from "./app";
@@ -11,15 +10,6 @@ import { App } from "./app";
 // router, TanStack Query and MSW. The server reads the Material at create; the
 // client's job is to send it with its mode and to show a failed read on the
 // item that failed.
-
-function useMaterialFlag(enabled: boolean): void {
-  const session: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { material: enabled } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 async function gotoForm() {
   window.history.pushState({}, "", "/new");
@@ -36,14 +26,7 @@ function addLink(url: string) {
 }
 
 describe("Linked Material — /new", () => {
-  it("is hidden while the material flag is off", async () => {
-    useMaterialFlag(false);
-    await gotoForm();
-    expect(screen.queryByTestId("material-field")).toBeNull();
-  });
-
   it("sends links and a pasted summary with the chosen mode", async () => {
-    useMaterialFlag(true);
     const topic = await gotoForm();
     fireEvent.change(topic, { target: { value: "Warp factories" } });
 
@@ -69,7 +52,6 @@ describe("Linked Material — /new", () => {
   });
 
   it("sends a bare arXiv id and an arXiv PDF link as papers", async () => {
-    useMaterialFlag(true);
     const topic = await gotoForm();
     fireEvent.change(topic, { target: { value: "Transformers" } });
 
@@ -86,7 +68,6 @@ describe("Linked Material — /new", () => {
   });
 
   it("opens a transcript box for a video link instead of adding it", async () => {
-    useMaterialFlag(true);
     await gotoForm();
     addLink("https://www.youtube.com/watch?v=abc");
     const paste = await screen.findByTestId("material-paste");
@@ -95,7 +76,6 @@ describe("Linked Material — /new", () => {
   });
 
   it("shows a failed read on the item that failed, and keeps the others", async () => {
-    useMaterialFlag(true);
     server.use(
       http.post(`${API_V1_BASE}/paths`, () =>
         HttpResponse.json(

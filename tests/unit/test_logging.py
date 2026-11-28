@@ -93,7 +93,7 @@ def test_configured_secrets_are_removed_from_exception_messages(
     from aleph.config import settings
 
     credential = "sk-or-v1-sensitive-openrouter-credential"
-    monkeypatch.setattr(settings, "openrouter_api_key", credential)
+    monkeypatch.setattr(settings, "openrouter_management_key", credential)
     configure_logging()
 
     try:

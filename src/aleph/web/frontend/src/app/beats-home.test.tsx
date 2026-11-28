@@ -1,10 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
 import { beatsListRequestCount, seedBeat } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // The home Beats section (PRD §3/§4.10, TDD §8, AL-530): a section **beside**
@@ -13,16 +9,6 @@ import { App } from "./app";
 // TanStack Query, and MSW — the existing home-surface test pattern
 // own seam for a home decoration behind a flag.
 
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
-
 async function gotoHome(): Promise<void> {
   window.history.pushState({}, "", "/");
   render(<App />);
@@ -30,19 +16,7 @@ async function gotoHome(): Promise<void> {
 }
 
 describe("Home — the Beats section (PRD §3/§4.10, TDD §8)", () => {
-  it("[TDD §8] the analyst flag off: no section on home, and no request at all", async () => {
-    // The default fake learner (`mocks/handlers.ts`) ships `analyst: false`.
-    seedBeat({ id: "beat-hidden", topic: "EU AI regulation", level: "some_experience" });
-    await gotoHome();
-
-    expect(screen.queryByTestId("beats-section")).toBeNull();
-    expect(screen.queryByTestId("beat-list-item")).toBeNull();
-    // `skipToken`, not a fetch that happened to answer with nothing.
-    expect(beatsListRequestCount()).toBe(0);
-  });
-
   it("[PRD §3] a Beat card beside 'Your paths' reads 'N new briefs · weekly'", async () => {
-    useAnalystSession();
     seedBeat({
       id: "beat-unread",
       topic: "EU AI regulation",
@@ -73,7 +47,6 @@ describe("Home — the Beats section (PRD §3/§4.10, TDD §8)", () => {
   });
 
   it("[PRD §3] a researching Beat's card reads 'Researching… · started Xs ago'", async () => {
-    useAnalystSession();
     seedBeat({
       id: "beat-researching",
       topic: "EU AI regulation",
@@ -88,7 +61,6 @@ describe("Home — the Beats section (PRD §3/§4.10, TDD §8)", () => {
   });
 
   it("[PRD §4.10] the Beats section never merges into the paths list", async () => {
-    useAnalystSession();
     seedBeat({ id: "beat-one", topic: "EU AI regulation", level: "some_experience" });
 
     await gotoHome();
@@ -112,7 +84,6 @@ describe("Home — the Beats section (PRD §3/§4.10, TDD §8)", () => {
     // would break nothing."
     vi.useFakeTimers();
     try {
-      useAnalystSession();
       seedBeat({
         id: "beat-researching",
         topic: "EU AI regulation",
@@ -139,7 +110,6 @@ describe("Home — the Beats section (PRD §3/§4.10, TDD §8)", () => {
   });
 
   it("[AL-530] the empty state points at the one door there is, with no Beats yet", async () => {
-    useAnalystSession();
     await gotoHome();
 
     // The section carries no CTA of its own any more: deploying an analyst

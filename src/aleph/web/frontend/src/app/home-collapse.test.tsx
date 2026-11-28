@@ -1,11 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
 import { seedBeat } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
 import { MID_PATH_UNITS, seedPath } from "../mocks/paths";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // Home's two work lists collapse. Driven end to end through the real router,
@@ -16,12 +12,6 @@ import { App } from "./app";
 // section still says how much is inside it. Nothing about the *data* changes —
 // collapsing is presentation, so the queries and the rows behind them are
 // untouched, which is why closing and reopening restores the same list.
-
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
 
 async function gotoHome(): Promise<void> {
   window.history.pushState({}, "", "/");
@@ -72,7 +62,6 @@ describe("Home — collapsible sections", () => {
   });
 
   it("[collapse] 'Your beats' folds independently of 'Your paths'", async () => {
-    server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
     seedPath({ id: "p-one", topic: "TypeScript", level: "some_experience", units: MID_PATH_UNITS });
     seedBeat({ id: "beat-one", topic: "EU AI regulation", level: "some_experience" });
     await gotoHome();

@@ -20,7 +20,6 @@ from aleph.routers.v1 import account as v1_account
 from aleph.routers.v1 import api_keys as v1_api_keys
 from aleph.routers.v1 import beats as v1_beats
 from aleph.routers.v1 import bug_reports as v1_bug_reports
-from aleph.routers.v1 import feature_flags as v1_feature_flags
 from aleph.routers.v1 import lessons as v1_lessons
 from aleph.routers.v1 import model_keys as v1_model_keys
 from aleph.routers.v1 import notifications as v1_notifications
@@ -98,33 +97,18 @@ def create_app() -> FastAPI:
     app.include_router(v1_lessons.router)
     app.include_router(v1_notifications.router)
     app.include_router(v1_account.router)
-    app.include_router(v1_feature_flags.router)
-    # Every route on this one is hidden behind the ``tutor`` feature flag
-    # (404 when it resolves off), so mounting it is safe in production while
-    # Phase 2 is still being built (epic #82, owner amendment 1).
     app.include_router(v1_tutor.router)
-    # Likewise behind the ``shaping`` flag (epic #114, adopted convention 1) —
-    # a separate key, so Phase 2B can ship dark and be killed without
-    # disturbing the already-launched in-lesson tutor.
     app.include_router(v1_shaping.router)
-    # Likewise behind the ``streaks`` flag (Phase 5 TDD D7) — its own key, so
-    # this slice can ship dark and be killed without disturbing either
-    # already-launched surface above.
     app.include_router(v1_progress.router)
-    # Likewise behind the ``analyst`` flag (Phase 6 TDD D12) — its own key,
-    # so this slice can ship dark (deploy, list, the rail, retry, and the
-    # Brief routes all 404 by default) and be dogfooded by admins without
-    # disturbing any already-launched surface above.
     app.include_router(v1_beats.router)
-    # Public profiles: anonymous reads with no auth dependency at all. Every
-    # read checks the ``public_profiles`` flag for the profile owner (TDD D9).
+    # Public profiles: anonymous reads with no auth dependency at all.
     app.include_router(v1_public.router)
-    # The content MCP server, behind the ``mcp`` flag (docs/mcp.md).
+    # The content MCP server (docs/mcp.md).
     app.include_router(mcp.router)
     app.include_router(oauth.router)
     app.include_router(oauth.consent_router)
     app.include_router(v1_api_keys.router)
-    # Behind the ``model_keys`` flag (docs/model-keys.md).
+    # The learner's own OpenRouter key (docs/model-keys.md).
     app.include_router(v1_model_keys.router)
     # Report bug: 404 unless the learner is listed in ``REPORT_BUG_EMAILS``.
     app.include_router(v1_bug_reports.router)

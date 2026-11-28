@@ -299,7 +299,7 @@ async def _seed_recorded_change(*, path_id: uuid.UUID, insert_at: int) -> None:
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_applying_an_addition_inserts_ungenerated_rows_in_place(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The payload's positions become the path's, and the rest shifts down (D6)."""
     async with _client(app) as client:
@@ -341,7 +341,7 @@ async def test_applying_an_addition_inserts_ungenerated_rows_in_place(
 
 @pytest.mark.anyio
 async def test_apply_answers_with_the_change_and_the_refreshed_path(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """§5.6 step 4: ghosts swap for real rows in one round trip."""
     async with _client(app) as client:
@@ -376,7 +376,6 @@ async def test_apply_answers_with_the_change_and_the_refreshed_path(
 async def test_added_lessons_generate_through_the_untouched_phase_1_pipeline(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """A Change is applied when structure lands; generation follows (PRD §5.7)."""
@@ -407,7 +406,7 @@ async def test_added_lessons_generate_through_the_untouched_phase_1_pipeline(
 
 @pytest.mark.anyio
 async def test_an_addition_with_a_new_unit_lands_in_unit_order(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A new unit's display position follows its lessons' place in the path."""
     async with _client(app) as client:
@@ -444,7 +443,6 @@ async def test_an_addition_with_a_new_unit_lands_in_unit_order(
 async def test_applying_a_revision_snapshots_resets_and_regenerates(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
     search_lessons: bool,
 ) -> None:
@@ -537,7 +535,7 @@ async def test_applying_a_revision_snapshots_resets_and_regenerates(
 
 @pytest.mark.anyio
 async def test_the_pre_revision_snapshot_lives_on_the_change_row(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The row is self-sufficient for undo *and* feeds the revision prompt (D8/D7)."""
     async with _client(app) as client:
@@ -589,7 +587,7 @@ async def _assert_unchanged(
 
 @pytest.mark.anyio
 async def test_a_revision_target_attempted_since_is_409_revision_target_engaged(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The engagement boundary at apply time (D2/D5), not at draft time."""
     async with _client(app) as client:
@@ -613,7 +611,7 @@ async def test_a_revision_target_attempted_since_is_409_revision_target_engaged(
 
 @pytest.mark.anyio
 async def test_positions_shifted_by_a_later_change_is_409_positions_shifted(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A payload can stay well formed and stop meaning what the learner saw (D5).
 
@@ -640,7 +638,7 @@ async def test_positions_shifted_by_a_later_change_is_409_positions_shifted(
 
 @pytest.mark.anyio
 async def test_a_change_inserting_between_the_payloads_positions_is_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The freshness bound is the payload's **last** insert point, not its first.
 
@@ -675,7 +673,6 @@ async def test_a_change_inserting_between_the_payloads_positions_is_409(
 async def test_an_undo_after_the_proposal_is_a_shift_too(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """An **Undo** moves positions exactly as the Apply it reverses did (D5).
@@ -718,7 +715,7 @@ async def test_an_undo_after_the_proposal_is_a_shift_too(
 
 @pytest.mark.anyio
 async def test_a_title_that_now_collides_is_409_title_conflict(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Phase 1's "a title never repeats in a path" survives Apply, not just draft."""
     async with _client(app) as client:
@@ -741,7 +738,7 @@ async def test_a_title_that_now_collides_is_409_title_conflict(
 
 @pytest.mark.anyio
 async def test_a_path_at_its_cap_is_409_path_cap_reached(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``MAX_LESSONS_PER_PATH`` is checked at proposal *and* apply time (§7)."""
     async with _client(app) as client:
@@ -762,7 +759,7 @@ async def test_a_path_at_its_cap_is_409_path_cap_reached(
 
 @pytest.mark.anyio
 async def test_a_generating_revision_target_is_409_target_generating(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Retryable, not stale: a prefetch holds the claim and will let go (§5.6)."""
     async with _client(app) as client:
@@ -787,7 +784,7 @@ async def test_a_generating_revision_target_is_409_target_generating(
 
 @pytest.mark.anyio
 async def test_an_insert_position_below_the_boundary_is_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing is ever inserted before work the learner has engaged with (D2)."""
     async with _client(app) as client:
@@ -808,7 +805,7 @@ async def test_an_insert_position_below_the_boundary_is_409(
 
 @pytest.mark.anyio
 async def test_applying_the_same_proposal_twice_is_409_already_applied(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A double tap is an idempotent-friendly refusal, not a second Change."""
     async with _client(app) as client:
@@ -830,7 +827,7 @@ async def test_applying_the_same_proposal_twice_is_409_already_applied(
 
 @pytest.mark.anyio
 async def test_concurrent_applies_of_one_proposal_leave_one_change(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The per-path lock (D11): they serialize, and the loser sees the winner."""
     async with _client(app) as client:
@@ -870,7 +867,6 @@ async def test_concurrent_applies_of_one_proposal_leave_one_change(
 async def test_the_database_refuses_a_second_apply_the_pre_check_missed(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """The cross-process half of "applied at most once" (migration ``0007``).
@@ -929,7 +925,6 @@ async def test_the_database_refuses_a_second_apply_the_pre_check_missed(
 async def test_undoing_an_addition_restores_byte_identical_state(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """ "Restores exactly" is a transactional claim, so assert the whole table.
@@ -981,7 +976,6 @@ async def test_undoing_an_addition_restores_byte_identical_state(
 async def test_undoing_an_addition_with_a_new_unit_restores_unit_order(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """The unit renumbering is reversed too, under its own unique constraint."""
@@ -1018,7 +1012,6 @@ async def test_undoing_an_addition_with_a_new_unit_restores_unit_order(
 async def test_undoing_a_revision_restores_the_passage_and_the_quick_check(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """Restored from the Change's own snapshot — undo needs no second source (D8).
@@ -1055,7 +1048,6 @@ async def test_undoing_a_revision_restores_the_passage_and_the_quick_check(
 async def test_undo_after_engaging_with_the_change_is_409_engaged(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """The D2 re-check is the rule; the disabled button is the convenience."""
@@ -1087,7 +1079,7 @@ async def test_undo_after_engaging_with_the_change_is_409_engaged(
 
 @pytest.mark.anyio
 async def test_undoing_twice_is_409_not_applied(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -1112,7 +1104,6 @@ async def test_undoing_twice_is_409_not_applied(
 async def test_undoing_a_superseded_change_is_409_not_latest_when_slots_collide(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """Undo is **LIFO**: a Change a later one has built on cannot be reversed.
@@ -1163,7 +1154,6 @@ async def test_undoing_a_superseded_change_is_409_not_latest_when_slots_collide(
 async def test_undoing_a_superseded_change_is_409_not_latest_when_order_would_drift(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """The quiet half of the same hazard: no error, just an order nobody proposed.
@@ -1208,7 +1198,6 @@ async def test_undoing_a_superseded_change_is_409_not_latest_when_order_would_dr
 async def test_undo_in_reverse_order_walks_the_whole_stack_back(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """LIFO is a restriction on *order*, not on reach: newest first undoes all.
@@ -1245,7 +1234,7 @@ async def test_undo_in_reverse_order_walks_the_whole_stack_back(
 
 @pytest.mark.anyio
 async def test_an_undone_proposal_cannot_be_re_applied(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Re-applying would resurrect an edit the learner deliberately took back."""
     async with _client(app) as client:
@@ -1269,7 +1258,6 @@ async def test_an_undone_proposal_cannot_be_re_applied(
 async def test_undo_never_touches_progress(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     """PRD §5.5: undo removes only what the Change created.
@@ -1313,7 +1301,6 @@ async def test_undo_never_touches_progress(
 async def test_the_history_reads_newest_first_and_keeps_undone_changes(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     async with _client(app) as client:
@@ -1360,7 +1347,7 @@ async def test_the_history_reads_newest_first_and_keeps_undone_changes(
 
 @pytest.mark.anyio
 async def test_a_path_with_no_changes_reads_as_an_empty_list(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -1374,7 +1361,7 @@ async def test_a_path_with_no_changes_reads_as_an_empty_list(
 
 @pytest.mark.anyio
 async def test_the_history_survives_new_conversation(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ "New conversation" is not "undo everything" (PRD §5.8, D3)."""
     async with _client(app) as client:
@@ -1398,7 +1385,7 @@ async def test_the_history_survives_new_conversation(
 
 @pytest.mark.anyio
 async def test_applying_another_learners_proposal_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner_client:
         owner_id = await _sign_in(owner_client, monkeypatch, OWNER)
@@ -1419,7 +1406,7 @@ async def test_applying_another_learners_proposal_is_404(
 
 @pytest.mark.anyio
 async def test_undoing_another_learners_change_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner_client:
         owner_id = await _sign_in(owner_client, monkeypatch, OWNER)
@@ -1444,7 +1431,7 @@ async def test_undoing_another_learners_change_is_404(
 
 @pytest.mark.anyio
 async def test_another_learners_history_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner_client:
         owner_id = await _sign_in(owner_client, monkeypatch, OWNER)
@@ -1459,7 +1446,7 @@ async def test_another_learners_history_is_404(
 
 @pytest.mark.anyio
 async def test_a_message_with_no_proposal_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Three different facts, one answer — distinguishing them discloses one."""
     async with _client(app) as client:
@@ -1472,29 +1459,3 @@ async def test_a_message_with_no_proposal_is_404(
 
     assert response.status_code == 404, response.text
     assert missing.status_code == 404
-
-
-@pytest.mark.anyio
-async def test_the_apply_and_undo_routes_are_behind_the_shaping_flag(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_disabled: None
-) -> None:
-    """Ships dark: with the flag off the whole surface does not exist (epic #114)."""
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, _lesson_ids = await _seed_path(user_id)
-        _learner, message_id = await _seed_shaping_turn(
-            path_id=path_id, proposal=_proposal(_addition())
-        )
-
-        applied = await client.post(_apply_url(message_id))
-        history = await client.get(_changes_url(path_id))
-        undone = await client.post(_undo_url(uuid.uuid4()))
-
-    assert [applied.status_code, history.status_code, undone.status_code] == [
-        404,
-        404,
-        404,
-    ]
-    assert [lesson.title for lesson in await _lessons(path_id)] == [
-        f"Ownership, part {position}" for position in range(1, LESSON_COUNT + 1)
-    ]

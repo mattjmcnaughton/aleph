@@ -66,11 +66,6 @@ def spawn(monkeypatch: pytest.MonkeyPatch) -> CollectingSpawn:
     return collector
 
 
-@pytest.fixture
-def mcp_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")
-
-
 def _client(app: FastAPI) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 
@@ -104,7 +99,7 @@ async def _mcp(app: FastAPI, key: str, method: str, **params: Any):
 
 @pytest.mark.anyio
 async def test_a_new_key_is_shown_once_and_stored_only_as_a_digest(
-    app: FastAPI, mcp_on: None, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -126,7 +121,7 @@ async def test_a_new_key_is_shown_once_and_stored_only_as_a_digest(
 
 @pytest.mark.anyio
 async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_management(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -159,10 +154,6 @@ async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_managemen
         # The learner's own web session sees both paths.
         web = (await client.get("/api/v1/paths")).json()["paths"]
 
-        monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
-        async with _client(app) as script:
-            killed = await script.get("/api/v1/paths", headers=bearer)
-
     mcp_id = created.json()["result"]["structuredContent"]["id"]
     assert direct_create.status_code == 202, direct_create.text
     direct_id = direct_create.json()["id"]
@@ -174,13 +165,11 @@ async def test_a_key_drives_mcp_tools_and_the_api_directly_but_not_key_managemen
     # So does approving an OAuth connection: a key never grants itself another.
     assert consent.status_code == 403
     assert consent.json()["error"]["details"] == {"reason": "browser_session_required"}
-    # The ``mcp`` flag is the kill switch for direct use as well.
-    assert killed.status_code == 401
 
 
 @pytest.mark.anyio
 async def test_revoking_stops_a_key_keeps_its_record_and_needs_the_owner(
-    app: FastAPI, mcp_on: None, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner, _client(app) as other:
         await _sign_in(owner, monkeypatch, OWNER)
@@ -208,16 +197,12 @@ async def test_revoking_stops_a_key_keeps_its_record_and_needs_the_owner(
 
 
 @pytest.mark.anyio
-async def test_key_routes_need_a_browser_session_the_flag_and_same_origin(
+async def test_key_routes_need_a_browser_session_and_same_origin(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         assert (await client.get(KEYS)).status_code == 401
         await _sign_in(client, monkeypatch, OWNER)
-        monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
-        assert (await client.get(KEYS)).status_code == 404
-
-        monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")
         cross = await client.post(
             KEYS, json={"name": "x"}, headers={"Origin": "https://evil.example"}
         )
@@ -238,19 +223,6 @@ async def test_key_routes_need_a_browser_session_the_flag_and_same_origin(
     assert oidc.json()["error"]["details"] == {"reason": "browser_session_required"}
 
 
-@pytest.mark.anyio
-async def test_mcp_flag_off_turns_a_valid_key_away(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")
-    async with _client(app) as client:
-        await _sign_in(client, monkeypatch, OWNER)
-        key = (await _create(client))["key"]
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
-
-    assert (await _mcp(app, key, "ping")).status_code == 404
-
-
 ADMIN = AuthIdentity(
     issuer="https://issuer.example.test",
     subject="admin-subject",
@@ -262,7 +234,7 @@ ADMIN = AuthIdentity(
 
 @pytest.mark.anyio
 async def test_an_admins_key_has_learner_powers_only(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "admin_email_domains", "mattjmcnaughton.com")
     monkeypatch.setattr(settings, "rate_limit_paths_per_day", 1)
@@ -273,7 +245,6 @@ async def test_an_admins_key_has_learner_powers_only(
         bearer = {"Authorization": f"Bearer {key}"}
         async with _client(app) as script:
             session = (await script.get("/api/v1/auth/session", headers=bearer)).json()
-            flags = await script.get("/api/v1/admin/feature-flags", headers=bearer)
             picked = await script.post(
                 "/api/v1/paths",
                 json={**path, "model_outline": settings.allowlist_ids[0]},
@@ -287,18 +258,43 @@ async def test_an_admins_key_has_learner_powers_only(
             app, key, "tools/call", name="create_path", arguments=path
         )
         # The same admin in the browser keeps their powers.
-        web_flags = await browser.get("/api/v1/admin/feature-flags")
+        web_session = (await browser.get("/api/v1/auth/session")).json()
         web_more = await browser.post("/api/v1/paths", json=path, headers=ORIGIN)
         await spawn.drain()
 
     assert session["user"]["is_admin"] is False
     assert session["user"]["model_allowlist"] == []
-    assert flags.status_code == 403
     assert picked.status_code == 403
     assert first.status_code == 202
     assert over.status_code == 429
     result = over_mcp.json()["result"]
     assert result["isError"] is True
     assert result["content"][0]["text"].startswith("429")
-    assert web_flags.status_code == 200
+    assert web_session["user"]["is_admin"] is True
     assert web_more.status_code == 202
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("model_keys_needed")
+async def test_an_mcp_tool_that_starts_ai_work_needs_the_owners_model_key(
+    app: FastAPI, spawn: CollectingSpawn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the owner's OpenRouter key, an AI tool is a clean tool error
+    telling them to add one, and nothing is created."""
+    async with _client(app) as browser:
+        await _sign_in(browser, monkeypatch, OWNER)
+        key = (await _create(browser))["key"]
+    created = await _mcp(
+        app,
+        key,
+        "tools/call",
+        name="create_path",
+        arguments={"topic": "Rust ownership", "level": "new_to_it"},
+    )
+
+    result = created.json()["result"]
+    assert result["isError"] is True
+    assert result["content"][0]["text"] == (
+        "409 conflict: Add your OpenRouter key in Settings → AI key to use Aleph's AI."
+    )
+    assert spawn.tasks == []

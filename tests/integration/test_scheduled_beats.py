@@ -82,6 +82,23 @@ async def test_24_ticks_honor_local_anchor_and_skipped_is_not_idle(zone) -> None
 
 
 @pytest.mark.anyio
+@pytest.mark.usefixtures("model_keys_needed")
+async def test_a_beat_whose_owner_has_no_model_key_is_skipped_unclaimed() -> None:
+    """Research runs on the owner's key; without one the tick claims nothing,
+    records nothing and is not a failed step."""
+    user = await _create_user()
+    beat_id = await _make_beat(user=user, anchor_weekday=0)
+    await _seed_skipped(beat_id, published_on=date(2026, 7, 27))
+    now = datetime(2026, 8, 3, 12, tzinfo=UTC)
+    result = await run_beats(skip_service(), config=Settings(), now=now)
+    assert result["no_model_key"] == 1
+    assert result.get("claimed", 0) == 0
+    assert result.get("failed", 0) == 0
+    assert (await _reload_beat(beat_id)).research_state == BeatResearchState.IDLE
+    assert len(await _briefs_for_beat(beat_id)) == 1
+
+
+@pytest.mark.anyio
 async def test_idle_latest_published_not_skipped_and_read_resumes() -> None:
     user = await _create_user()
     beat_id = await _make_beat(user=user)
@@ -269,16 +286,6 @@ async def test_step_timeout_cancels_children_and_next_tick_recovers_stale_claim(
 
 
 @pytest.mark.anyio
-async def test_analyst_kill_switch_skips_scheduled_work() -> None:
-    user = await _create_user()
-    beat_id = await _make_beat(user=user)
-    config = Settings(feature_flag_defaults="analyst:off")
-    result = await run_beats(skip_service(config), config=config)
-    assert result["disabled"] == 1
-    assert (await _reload_beat(beat_id)).research_started_at is None
-
-
-@pytest.mark.anyio
 async def test_timed_ticks_resume_admitted_work_across_processes(
     isolated_database,
 ) -> None:
@@ -308,7 +315,10 @@ class InterruptedService(BriefingService):
         await asyncio.Event().wait()
 
 async def main():
-    config = Settings(max_concurrent_generations=1, job_beat_batch_size=4)
+    # A fresh process misses the suite's no-key-needed fixture; the stub does too.
+    config = Settings(
+        max_concurrent_generations=1, job_beat_batch_size=4, model_default="stub"
+    )
     async def beats():
         return await run_beats(InterruptedService(), config=config)
     try:
@@ -362,7 +372,6 @@ def test_module_entrypoint_boots_and_exits_against_empty_disposable_db(
             **os.environ,
             "DATABASE_URL": isolated_database,
             "EXA_API_KEY": "",
-            "OPENROUTER_API_KEY": "",
             "LOGFIRE_TOKEN": "",
             "LOG_FORMAT": "json",
         },

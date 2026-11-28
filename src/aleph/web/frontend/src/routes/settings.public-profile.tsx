@@ -3,7 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { SectionHeader } from "../components/section-header";
-import { PRIMARY_CTA, SECONDARY_CTA, StateCard } from "../components/state-card";
+import { PRIMARY_CTA, SECONDARY_CTA } from "../components/state-card";
 import { Workspace } from "../components/workspace";
 import {
   ApiError,
@@ -21,7 +21,6 @@ import {
   setPathShared,
 } from "../lib/api";
 import { cadenceLabel } from "../lib/beats";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { levelLabel } from "../lib/onboarding";
 
 // Settings → Public profile (Public profiles PRD §3 frames 1–2, TDD §6): the
@@ -38,11 +37,9 @@ const HANDLE_ERRORS: Record<string, string> = {
 };
 
 function PublicProfileSettingsPage() {
-  const enabled = useFeatureFlag("public_profiles");
   const settings = useQuery({
     queryKey: PUBLIC_PROFILE_SETTINGS_QUERY_KEY,
     queryFn: getPublicProfileSettings,
-    enabled,
   });
 
   return (
@@ -54,11 +51,7 @@ function PublicProfileSettingsPage() {
         A page anyone can open, without signing in, showing the paths and Beats you pick. Visitors
         can start their own copy of anything on it.
       </p>
-      {!enabled ? (
-        <StateCard testid="public-profile-unavailable" spacing="mt-7">
-          <p className="text-sm text-mist">Public profiles aren't available yet.</p>
-        </StateCard>
-      ) : settings.data ? (
+      {settings.data ? (
         <SettingsBody settings={settings.data} />
       ) : settings.isError ? (
         <p role="alert" className="mt-7 text-sm text-danger">
@@ -180,9 +173,8 @@ function OnState({
   handle: string;
   onUpdate: (change: Partial<PublicProfileSettings>) => void;
 }) {
-  const analystEnabled = useFeatureFlag("analyst");
   const paths = useQuery(pathsListQueryOptions);
-  const beats = useQuery(beatsListQueryOptions(analystEnabled));
+  const beats = useQuery(beatsListQueryOptions());
   const [copied, setCopied] = useState(false);
   const link = `${window.location.origin}/@${handle}`;
 
@@ -243,7 +235,7 @@ function OnState({
         <p className="mt-3 text-sm text-mist">You have no paths yet.</p>
       ) : null}
 
-      {analystEnabled && beatList.length > 0 ? (
+      {beatList.length > 0 ? (
         <>
           <SectionHeader
             kicker="Beats on your profile"

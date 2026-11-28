@@ -100,13 +100,11 @@ class Settings(BaseSettings):
     # counting as non-production and disabling the stub guard below.
     env: Literal["development", "test", "production"] = "development"
 
-    # OpenRouter credential (empty locally / in CI; the stub needs no key).
-    openrouter_api_key: str = ""
-
-    # Per-user model keys (docs/model-keys.md; the ``model_keys`` flag). A
-    # Fernet key that encrypts each learner's OpenRouter key at rest; generate
-    # one with ``Fernet.generate_key()``. Empty: saving a key is 503 and nothing
-    # else changes, so startup never needs it.
+    # Per-user model keys (docs/model-keys.md): every model call runs on the
+    # learner's own OpenRouter key; there is no shared key. A Fernet key that
+    # encrypts each learner's key at rest; generate one with
+    # ``Fernet.generate_key()``. Empty: no key can be saved or read, so no AI
+    # feature runs (the stub needs no key), but startup never needs it.
     model_key_encryption_key: str = ""
     # OpenRouter's management (provisioning) key, read only by the admin routes
     # that create and delete a learner's key with a spend limit. Empty: those
@@ -490,38 +488,6 @@ class Settings(BaseSettings):
     # stream. Must be positive (``gt=0``): zero would busy-write the socket.
     sse_heartbeat_seconds: float = Field(default=15.0, gt=0)
 
-    # --- AL-203: feature flags (epic #82, owner amendment 1) ------------------
-    # Appended as a self-contained block at the END of Settings (every AL-xxx
-    # branch appends its own; keep them separate to avoid merge conflicts).
-    # Flags are defined in code (``services/feature_flags.py``); this setting
-    # overrides their **global defaults**, so a flag flips without a code
-    # deploy. Both launched flags (``tutor``, ``shaping``) default **on** in that
-    # registry rather than here, so this setting is normally *empty* — it is the
-    # override and the kill switch (``tutor:off``), not the statement of what is
-    # live.
-    #
-    # Comma-separated ``key:on`` / ``key:off`` entries. Malformed entries are
-    # dropped rather than raising: this is an operator knob turned under
-    # pressure (a mid-incident kill switch), and a typo that refuses to boot is
-    # a worse failure than one that leaves the default in place. Keys the code
-    # registry does not know are ignored for the same reason — an entry left
-    # behind by a deleted flag must never keep a deploy from starting. Per-user
-    # database overrides (the admin API) still win over these defaults: this
-    # moves the default, it does not force the flag on anyone holding an
-    # override.
-    feature_flag_defaults: str = ""
-
-    @property
-    def feature_flag_default_map(self) -> dict[str, bool]:
-        """Parsed ``feature_flag_defaults``: malformed entries dropped."""
-        parsed: dict[str, bool] = {}
-        for entry in self.feature_flag_defaults.split(","):
-            key, separator, state = entry.strip().partition(":")
-            key, state = key.strip(), state.strip().lower()
-            if separator and key and state in ("on", "off"):
-                parsed[key] = state == "on"
-        return parsed
-
     # --- AL-301: shaping (Phase 2B TDD §5.3, §13, D10/D11) --------------------
     # Appended as this phase's self-contained block at the END of Settings
     # (every AL-xxx branch appends its own block; keep them separate to avoid
@@ -603,7 +569,7 @@ class Settings(BaseSettings):
 
     # The Exa credential (D6): optional at startup, absent by default. Nothing
     # reads it yet — retrieval is a later ticket — so startup must succeed
-    # without it, same posture as ``openrouter_api_key``/``logfire_token``. A
+    # without it, same posture as ``logfire_token``. A
     # real value is a Fly secret, set once AL-502 lands (``docs/deploy.md``'s
     # Required row).
     exa_api_key: str = ""

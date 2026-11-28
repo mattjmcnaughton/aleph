@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
 import type { Change } from "../lib/shaping";
 import type { Proposal } from "../lib/tutor-stream";
-import { learnerUser } from "../mocks/handlers";
+import { authenticatedSession } from "../mocks/handlers";
 import { MID_PATH_UNITS, pathDetailFor, seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
 import {
@@ -13,7 +13,6 @@ import {
   seedShapingConversation,
   shapingApplyCount,
   shapingChangeReadCount,
-  shapingChanges,
   shapingClearCount,
   shapingUndoCount,
 } from "../mocks/shaping";
@@ -39,20 +38,6 @@ import { App } from "./app";
 //     it costs a request only when a learner opens it.
 
 const PATH_ID = "p3100000-0000-4000-8000-000000000001";
-
-/** A plain learner with the dark `shaping` flag flipped on for them. */
-const shapingOnSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { shaping: true } },
-};
-
-/** Flag off — the surface does not exist, so nothing here may cost a request. */
-const shapingOffSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { shaping: false } },
-};
 
 /**
  * An Addition at `position_in_path: 4` — `MID_PATH_UNITS`' "Narrowing", the
@@ -133,7 +118,7 @@ async function openRailWithProposal(
     units?: PathUnit[];
   } = {},
 ): Promise<void> {
-  useSession(options.session ?? shapingOnSession);
+  useSession(options.session ?? authenticatedSession);
   seedPath({
     id: PATH_ID,
     topic: "TypeScript",
@@ -758,7 +743,6 @@ describe("Undo", () => {
     // Resolution is per *message*: a live `path_changes` row references exactly
     // the message whose Proposal made it (TDD §4), so undoing the newest Change
     // says nothing about the one below it — its card is still applied.
-    useSession(shapingOnSession);
     seedPath({ id: PATH_ID, topic: "TypeScript", level: "some_experience", units: MID_PATH_UNITS });
     seedShapingConversation(PATH_ID, [
       { id: "m1", role: "learner", content: "Add practice on narrowing" },
@@ -810,29 +794,5 @@ describe("Undo", () => {
 
     await waitFor(() => expect(card().dataset.state).toBe("undone"));
     expect(screen.getByTestId("shaping-rail-proposal-ask-again")).toBeTruthy();
-  });
-});
-
-// --- Dark by default (AL-370 flips it) ---------------------------------------
-
-describe("The flag still gates all of it", () => {
-  it("[AL-331] a learner without the flag costs no apply, undo or history request", async () => {
-    useSession(shapingOffSession);
-    seedPath({ id: PATH_ID, topic: "TypeScript", level: "some_experience", units: MID_PATH_UNITS });
-    seedChanges(PATH_ID, [change("c1")]);
-    seedShapingConversation(PATH_ID, [
-      { role: "tutor", content: "Here's what I'd add.", proposal: ADDITION },
-    ]);
-    window.history.pushState({}, "", `/paths/${PATH_ID}`);
-    render(<App />);
-    await screen.findByTestId("path-rail");
-
-    expect(screen.queryByTestId("shaping-rail-mark")).toBeNull();
-    expect(shapingChangeReadCount()).toBe(0);
-    expect(shapingApplyCount()).toBe(0);
-    expect(shapingUndoCount()).toBe(0);
-    // And no ghost rows: a dark surface previews nothing either.
-    expect(ghosts()).toHaveLength(0);
-    expect(shapingChanges(PATH_ID)).toHaveLength(1);
   });
 });

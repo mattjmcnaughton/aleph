@@ -23,6 +23,7 @@ import { AlephGlyph } from "../aleph-logo";
 import { handleComposerKeyDown } from "../../lib/composer-keys";
 import { Markdown } from "../markdown";
 import { TutorModelPicker } from "../model-picker";
+import { ModelKeyPrompt } from "../model-key-prompt";
 import { useThreadScroll } from "../use-thread-scroll";
 import type { ShapingMessage } from "../../lib/shaping";
 import { ChangeHistorySheet } from "./change-history-sheet";
@@ -44,7 +45,7 @@ function ShapingGlyph({ size = "xs" }: { size?: "xs" | "2xs" }) {
  * at every width — at `lg` that makes it the way back from the header's
  * collapse, which is the same gesture in reverse.
  *
- * It is rendered *at all* only on a `ready` path with the `shaping` flag on
+ * It is rendered *at all* only on a `ready` path
  * (`showMark`), and never as a disabled affordance: a path with no structure has
  * nothing to shape, and dangling the control would promise otherwise.
  */
@@ -159,7 +160,10 @@ function RailThread({ shaping }: { shaping: ShapingRailState }) {
             </div>
           ) : null}
 
-          {shaping.status === "failed" && shaping.errorMessage ? (
+          {shaping.status === "failed" && shaping.keyRequired ? (
+            <ModelKeyPrompt spacing="mt-0" />
+          ) : null}
+          {shaping.status === "failed" && shaping.errorMessage && !shaping.keyRequired ? (
             <div
               data-testid="shaping-rail-error"
               role="alert"

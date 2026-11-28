@@ -2,9 +2,8 @@
 settings (Public profiles TDD; CONTEXT.md: *Public profile*, *Handle*, *Shared*,
 *Copy*; Constitution §1's bounded exception).
 
-Every public read goes through :class:`PublicProfileService`, which applies the
-one link the repository cannot: the ``public_profiles`` flag, resolved for the
-**profile owner** (D9). Any missing link returns ``None``; the router turns
+Every public read goes through :class:`PublicProfileService`. Any missing link
+returns ``None``; the router turns
 every ``None`` into the same ``404`` (D5). Public reads never write, never
 spawn generation, and never see the caller's session (the router has no auth
 dependency at all).
@@ -20,7 +19,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.exc import IntegrityError
 
-from aleph.config import settings as global_settings
 from aleph.domains.public_profiles import (
     Credit,
     Handle,
@@ -45,7 +43,6 @@ from aleph.dtos.public import (
     PublicUnitDTO,
 )
 from aleph.repositories.public_profiles import PublicProfileRepository
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.progress_read import load_progress_summary
 
 if TYPE_CHECKING:
@@ -53,7 +50,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from aleph.config import Settings
     from aleph.models import User
 
 # TDD §8: bounds on what one anonymous read can cost.
@@ -107,22 +103,13 @@ def _tz_offset_minutes(user: User, now: datetime) -> int:
 
 
 class PublicProfileService:
-    def __init__(
-        self, session: AsyncSession, *, config: Settings = global_settings
-    ) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self.session = session
-        self.config = config
         self.repository = PublicProfileRepository(session)
-
-    async def enabled_for(self, user: User) -> bool:
-        flags = await FeatureFlagService(
-            self.session, config=self.config
-        ).resolve_for_user(user)
-        return flags.get(FeatureFlag.PUBLIC_PROFILES, False)
 
     async def _public_owner(self, handle: str) -> User | None:
         owner = await self.repository.owner(handle)
-        if owner is None or not await self.enabled_for(owner):
+        if owner is None:
             return None
         return owner
 
@@ -185,7 +172,7 @@ class PublicProfileService:
 
     async def path(self, handle: str, path_id: uuid.UUID) -> PublicPathDTO | None:
         found = await self.repository.shared_path(handle, path_id)
-        if found is None or not await self.enabled_for(found[0]):
+        if found is None:
             return None
         owner, path = found
         units = await self.repository.units(path.id)
@@ -223,7 +210,7 @@ class PublicProfileService:
         self, handle: str, beat_id: uuid.UUID, *, cursor: int | None
     ) -> PublicBeatDTO | None:
         found = await self.repository.shared_beat(handle, beat_id)
-        if found is None or not await self.enabled_for(found[0]):
+        if found is None:
             return None
         owner, beat = found
         page = await self.repository.published_briefs(
@@ -258,7 +245,7 @@ class PublicProfileService:
         self, handle: str, beat_id: uuid.UUID, brief_id: uuid.UUID
     ) -> PublicBriefDTO | None:
         found = await self.repository.shared_brief(handle, beat_id, brief_id)
-        if found is None or not await self.enabled_for(found[0]):
+        if found is None:
             return None
         owner, beat, brief = found
         assert brief.number is not None
@@ -298,7 +285,6 @@ class PublicProfileService:
                 owner_display_name=owner.display_name,
                 owner_handle=owner.handle,
                 owner_profile_public=owner.profile_public,
-                profiles_enabled=await self.enabled_for(owner),
             )
         )
 

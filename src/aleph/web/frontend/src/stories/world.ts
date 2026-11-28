@@ -11,6 +11,7 @@ import { HttpResponse, http } from "msw";
 import {
   API_V1_BASE,
   type AuthSession,
+  type AuthUser,
   type PathUnit,
   type ProgressSummary,
   type Reasoning,
@@ -25,7 +26,7 @@ import { seedConversation } from "../mocks/tutor";
 
 // --- Session ----------------------------------------------------------------
 
-/** Every launched surface on, so a story shows the app as a daily user sees it. */
+/** The signed-in learner every story renders as, unless it says otherwise. */
 export const worldSession: AuthSession = {
   authenticated: true,
   provider: "keycloak",
@@ -34,9 +35,14 @@ export const worldSession: AuthSession = {
     display_name: "Matt McNaughton",
     username: "matt",
     email: "matt@example.com",
-    feature_flags: { tutor: true, streaks: true, analyst: true, flow: true, shaping: true },
   },
 };
+
+/** The same learner before they have saved an OpenRouter key: no AI at all. */
+export const noModelKeyWorldSession: AuthSession = {
+  ...worldSession,
+  user: { ...(worldSession.user as AuthUser), has_model_key: false },
+} as AuthSession;
 
 export const signedOutWorldSession: AuthSession = {
   authenticated: false,

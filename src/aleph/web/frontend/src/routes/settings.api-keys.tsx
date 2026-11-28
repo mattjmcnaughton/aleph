@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { SectionHeader } from "../components/section-header";
-import { PRIMARY_CTA, SECONDARY_CTA, StateCard } from "../components/state-card";
+import { PRIMARY_CTA, SECONDARY_CTA } from "../components/state-card";
 import { Workspace } from "../components/workspace";
 import {
   API_KEYS_QUERY_KEY,
@@ -14,7 +14,6 @@ import {
   mcpConfigSnippet,
   revokeApiKey,
 } from "../lib/api-keys";
-import { useFeatureFlag } from "../lib/feature-flags";
 
 // Settings → API keys (docs/mcp.md): mint, list and revoke the keys an MCP
 // client uses, and show how to connect one. Modelled on accanto's API keys
@@ -26,7 +25,6 @@ const SMALL_SECONDARY = `${SECONDARY_CTA} !min-h-11 !w-auto !py-2 text-sm`;
 const PLACEHOLDER = "YOUR_API_KEY";
 
 function ApiKeysPage() {
-  const enabled = useFeatureFlag("mcp");
   return (
     <Workspace testid="api-keys-settings" width="lesson">
       <Breadcrumbs current="API keys" />
@@ -38,13 +36,7 @@ function ApiKeysPage() {
         you give them. It can't delete or share anything, and a Quick check's answer stays hidden
         until you've answered it.
       </p>
-      {enabled ? (
-        <ApiKeys />
-      ) : (
-        <StateCard testid="api-keys-unavailable" spacing="mt-7">
-          <p className="text-sm text-mist">API keys aren't available yet.</p>
-        </StateCard>
-      )}
+      <ApiKeys />
     </Workspace>
   );
 }

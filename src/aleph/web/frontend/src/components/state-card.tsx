@@ -5,6 +5,7 @@
 // testids, headings, and copy; only the repeated markup + styling live here.
 
 import type { ReactNode } from "react";
+import { ModelKeyPrompt } from "./model-key-prompt";
 
 /** Teal primary CTA, sans disabled styling — for links (which never disable). */
 export const PRIMARY_CTA_BASE =
@@ -78,15 +79,19 @@ export function RetryNotices({
   testidPrefix,
   rateLimited,
   errored,
+  keyRequired = false,
   rateLimitMessage,
 }: {
   testidPrefix: string;
   rateLimited: boolean;
   errored: boolean;
+  /** The retry was refused for want of an OpenRouter key. */
+  keyRequired?: boolean;
   rateLimitMessage: string;
 }) {
   return (
     <>
+      {keyRequired ? <ModelKeyPrompt /> : null}
       {rateLimited ? (
         <p
           data-testid={`${testidPrefix}-retry-ratelimit`}

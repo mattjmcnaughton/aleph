@@ -5,6 +5,7 @@ import {
   type PathDraft,
   createDraftQuestions,
   createPathDraft,
+  isModelKeyRequired,
 } from "../../lib/api";
 import { MAX_ANSWERS, answerText } from "../../lib/path-draft";
 
@@ -30,6 +31,8 @@ export interface PathDraftState {
   step: DraftStep;
   /** Which call failed, shown inline in the current card with Try again. */
   error: "draft" | "questions" | "redraft" | null;
+  /** That failure was `409 model_key_required`: show the key prompt instead. */
+  keyRequired: boolean;
   /** The draft from the idea alone ("Back to the first draft"). */
   first: PathDraft | null;
   /** The draft on show. */
@@ -46,6 +49,7 @@ const INITIAL: PathDraftState = {
   idea: "",
   step: "idea",
   error: null,
+  keyRequired: false,
   first: null,
   current: null,
   previous: null,
@@ -87,8 +91,10 @@ export function usePathDraft() {
         answers: [],
         round: null,
       });
-    } catch {
-      if (request === requestRef.current) patch({ step: "idea", error: "draft" });
+    } catch (error) {
+      if (request === requestRef.current) {
+        patch({ step: "idea", error: "draft", keyRequired: isModelKeyRequired(error) });
+      }
     }
   }
 
@@ -111,8 +117,10 @@ export function usePathDraft() {
           texts: questions.map(() => ""),
         },
       });
-    } catch {
-      if (request === requestRef.current) patch({ error: "questions" });
+    } catch (error) {
+      if (request === requestRef.current) {
+        patch({ error: "questions", keyRequired: isModelKeyRequired(error) });
+      }
     }
   }
 
@@ -175,8 +183,10 @@ export function usePathDraft() {
         answers,
         round: null,
       });
-    } catch {
-      if (request === requestRef.current) patch({ error: "redraft" });
+    } catch (error) {
+      if (request === requestRef.current) {
+        patch({ error: "redraft", keyRequired: isModelKeyRequired(error) });
+      }
     }
   }
 

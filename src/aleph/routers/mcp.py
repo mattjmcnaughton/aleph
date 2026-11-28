@@ -19,8 +19,7 @@ other token is accepted, so an identity provider's token is never passed
 through to ``/api/v1`` (MCP authorization spec, "Token Passthrough"). A request
 without a valid token is ``401`` naming the OAuth protected-resource metadata
 (RFC 9728), which points MCP clients at that flow. The session cookie is never
-consulted, so a browser cannot drive these writes with ambient credentials. The
-whole surface sits behind the ``mcp`` feature flag (off -> ``404``).
+consulted, so a browser cannot drive these writes with ambient credentials.
 """
 
 from __future__ import annotations
@@ -40,7 +39,6 @@ from aleph.db import get_session
 from aleph.dependencies import bearer_token, resolve_api_key_user
 from aleph.domains.visuals import strip_visual_fences
 from aleph.services import api_keys, oauth
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -82,20 +80,17 @@ async def require_mcp_user(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> None:
-    """A live API key whose account has the ``mcp`` flag, else 401/404."""
+    """A live API key, else 401."""
     token = bearer_token(request)
     if token is None:
         raise _challenge(request)
     if not api_keys.is_api_key(token):
         raise _challenge(request, "invalid_token")
     try:
-        user = await resolve_api_key_user(request, session, token)
+        await resolve_api_key_user(request, session, token)
     except HTTPException as exc:
         # Unknown, revoked or expired: the client refreshes or re-authorizes.
         raise _challenge(request, "invalid_token") from exc
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.MCP, False):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
 
 
 @router.get(METADATA_PATH)

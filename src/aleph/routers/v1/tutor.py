@@ -8,15 +8,6 @@ envelope), UUID addressing, and a resource owned by another learner reading as
 is the *same* ``OwnedPath`` dependency the paths router defines, reused rather
 than respelled.
 
-**The flag gate (epic #82, owner amendment 1).** Every route here hangs off a
-router-level ``require_tutor_enabled`` dependency: when the ``tutor`` feature
-flag (AL-203) resolves **off** for the caller, the whole surface answers ``404``
-— for that account it does not exist, which is what "ships dark" has to mean
-from the outside. It is a router-level dependency and not a per-route one so
-AL-220's streamed send endpoint inherits it by construction; a new route cannot
-forget the gate. ``404`` rather than ``403`` for the same reason ownership is:
-``403`` would confirm the feature exists and merely isn't yours.
-
 **One route streams** (AL-220): ``POST …/conversation/messages`` answers
 ``text/event-stream`` and hands the reply back as it is produced (§5.4/D1). The
 split that keeps that honest is admission versus streaming — everything that can
@@ -83,11 +74,11 @@ from aleph.models import (  # noqa: TC001 - FastAPI resolves annotations.
 )
 from aleph.repositories import ConversationRepository
 from aleph.routers.v1.lessons import OwnedLesson  # noqa: TC001 - FastAPI dependency.
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.routers.v1.paths import (  # noqa: TC001 - FastAPI resolves annotations.
     OwnedPath,
     validate_model_override,
 )
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.sse import SSE_HEADERS, SSE_MEDIA_TYPE
 from aleph.services.tutor import tutor_turn_service
 
@@ -108,28 +99,10 @@ def _not_found(detail: str = "not found") -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
 
-async def require_tutor_enabled(user: CurrentUser, session: Session) -> None:
-    """Hide the entire tutor surface unless the ``tutor`` flag resolves on.
-
-    Mounted as a **router-level** dependency (see the module docstring), so it
-    covers every current and future tutor route. Resolution order lives in
-    ``services/feature_flags`` — per-user override > ``FEATURE_FLAG_DEFAULTS`` >
-    admin default > code default — which is what lets admins dogfood the tutor
-    in production while it is off for everyone else.
-
-    ``get_current_user`` is a dependency of this one, so an anonymous request is
-    ``401`` before the flag is ever consulted: "sign in" is the honest answer
-    there, and a signed-out prober learns nothing about the flag either way.
-    """
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.TUTOR, False):
-        raise _not_found()
-
-
 router = APIRouter(
     prefix="/api/v1",
     tags=["tutor"],
-    dependencies=[Depends(require_tutor_enabled)],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -226,6 +199,7 @@ def _message_dto(entry: ThreadMessage) -> MessageDTO:
 @router.post(
     "/paths/{path_id}/conversation/messages",
     response_class=StreamingResponse,
+    dependencies=[ModelKeyRequired],
 )
 async def send_message(
     path: OwnedPath,

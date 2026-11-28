@@ -3,7 +3,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { API_V1_BASE, type AuthSession } from "../lib/api";
 import type { Proposal } from "../lib/tutor-stream";
-import { adminUser, learnerUser } from "../mocks/handlers";
+import { adminSession, authenticatedSession } from "../mocks/handlers";
 import { ADMIN_MODEL_ALLOWLIST } from "../mocks/models";
 import { FRESH_PATH_UNITS, MID_PATH_UNITS, seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -25,9 +25,9 @@ import { App } from "./app";
 // body, so the composer's state machine runs over a real stream.
 //
 // Three rules these tests exist to pin:
-//  1. **The entry point is gated twice** — `useFeatureFlag("shaping")` AND the
-//     path being `ready` (PRD §5.1: there must be a structure to shape). Neither
-//     renders a disabled affordance, and a gated-off surface costs no request.
+//  1. **The entry point is gated** on the path being `ready` (PRD §5.1: there
+//     must be a structure to shape). The gate never renders a disabled
+//     affordance, and a gated-off surface costs no request.
 //  2. **One tree, two CSS presentations** (D14 extends D12 unchanged): sheet
 //     below `lg`, docked column at `lg`, decided by classes only. jsdom has no
 //     CSS, so asserting on the class list *is* the assertion — nothing in JS may
@@ -42,20 +42,6 @@ import { App } from "./app";
 const PATH_ID = "p2000000-0000-4000-8000-000000000001";
 /** A second path, to switch to — the same route, a different `pathId` param. */
 const OTHER_PATH_ID = "p2000000-0000-4000-8000-000000000002";
-
-/** A plain learner with the dark `shaping` flag flipped on for them. */
-const shapingOnSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { shaping: true } },
-};
-
-/** An admin dogfooding shaping (ADMIN_DEFAULT_FLAGS) — the picker's audience. */
-const adminShapingSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...adminUser, feature_flags: { shaping: true } },
-};
 
 const PROPOSAL: Proposal = {
   summary: "Adds 2 lessons on `unknown` before Utility Types (≈ 10 min).",
@@ -107,13 +93,12 @@ async function openRail(): Promise<HTMLElement> {
 }
 
 /**
- * The preamble almost every case below shares: a session with the dark flag
- * flipped on, a `ready` path to shape, the route rendered, and the rail opened
+ * The preamble almost every case below shares: a session, a `ready` path to shape, the route rendered, and the rail opened
  * through its mark. Anything a case wants the fakes to already hold — a seeded
  * thread, a configured stream — is set before this, since none of it depends on
  * the render.
  */
-async function openShapingRail(session: AuthSession = shapingOnSession): Promise<void> {
+async function openShapingRail(session: AuthSession = authenticatedSession): Promise<void> {
   useSession(session);
   seedReadyPath();
   await gotoPath();
@@ -145,21 +130,7 @@ function messages(): HTMLElement[] {
 }
 
 describe("Shaping rail — entry point gating (PRD §5.1)", () => {
-  it("[AL-330] renders no entry point at all when the `shaping` flag is off", async () => {
-    // The default fake learner ships dark: no `shaping` key at all resolves off.
-    seedReadyPath();
-    await gotoPath();
-    await screen.findByTestId("path-rail");
-
-    expect(screen.queryByTestId("shaping-rail-mark")).toBeNull();
-    expect(screen.queryByTestId("shaping-rail")).toBeNull();
-    expect(screen.queryByTestId("shaping-rail-column")).toBeNull();
-    // Dark means dark: a gated-off surface costs no request at all.
-    expect(shapingReadCount()).toBe(0);
-  });
-
   it("[AL-330] shows the mark on a `ready` path when the flag is on", async () => {
-    useSession(shapingOnSession);
     seedReadyPath();
     await gotoPath();
 
@@ -171,7 +142,6 @@ describe("Shaping rail — entry point gating (PRD §5.1)", () => {
   it("[AL-330] renders no entry point while the outline is still generating", async () => {
     // There is no structure to shape yet (PRD §5.1); the server says the same
     // with a `409`, so the UI's absence is a convenience, not the rule.
-    useSession(shapingOnSession);
     seedPath({
       id: PATH_ID,
       topic: "TypeScript",
@@ -187,7 +157,6 @@ describe("Shaping rail — entry point gating (PRD §5.1)", () => {
   });
 
   it("[AL-330] renders no entry point on a refused path", async () => {
-    useSession(shapingOnSession);
     seedPath({
       id: PATH_ID,
       topic: "TypeScript",
@@ -202,7 +171,6 @@ describe("Shaping rail — entry point gating (PRD §5.1)", () => {
   });
 
   it("[AL-330] renders no entry point on a failed path", async () => {
-    useSession(shapingOnSession);
     seedPath({
       id: PATH_ID,
       topic: "TypeScript",
@@ -654,7 +622,7 @@ describe("Shaping rail — header controls", () => {
   });
 
   it("[AL-330] rides an admin's per-message model override on the send", async () => {
-    await openShapingRail(adminShapingSession);
+    await openShapingRail(adminSession);
 
     fireEvent.click(screen.getByLabelText("Shaping options"));
     const picker = screen.getByTestId("shaping-rail-model-picker") as HTMLSelectElement;
@@ -672,7 +640,7 @@ describe("Shaping rail — header controls", () => {
   it("[AL-330] omits the `model` key entirely when the picker is on the server default", async () => {
     // Sending the key at all is a `403` for a non-admin, and a no-op override
     // for an admin — absent, never null (docs/api.md).
-    await openShapingRail(adminShapingSession);
+    await openShapingRail(adminSession);
     ask("What's missing?");
 
     await waitFor(() => expect(shapingSendBodies()).toHaveLength(1));
@@ -744,7 +712,7 @@ describe("Shaping rail — a path switch is a different conversation", () => {
     configureShaping({
       failWith: { code: "upstream_error", message: "The tutor is unavailable right now." },
     });
-    await openShapingRail(adminShapingSession);
+    await openShapingRail(adminSession);
 
     const picker = screen.getByTestId("shaping-rail-model-picker") as HTMLSelectElement;
     fireEvent.change(picker, { target: { value: ADMIN_MODEL_ALLOWLIST[0] } });

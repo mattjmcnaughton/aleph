@@ -3,11 +3,10 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { pathsListQueryOptions, progressSummaryQueryOptions } from "../lib/api";
 import { Breadcrumbs } from "../components/breadcrumbs";
+import { PRIMARY_CTA_BASE, SECONDARY_CTA } from "../components/state-card";
 import { FlowSegments, segments } from "../components/flow/flow-bar";
-import { PRIMARY_CTA_BASE, SECONDARY_CTA, StateCard } from "../components/state-card";
 import { StreakLine } from "../components/streak-line";
 import { Workspace } from "../components/workspace";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { type FlowCompletion, type FlowRecord, useFlow } from "../lib/flow";
 import { markFlowCelebrated, shouldCelebrateFlow } from "../lib/flow-celebration";
 import { prefersReducedMotion, useCountUp } from "../lib/motion";
@@ -78,7 +77,6 @@ const COUNT_STEP_MS = 160;
 // `prefers-reduced-motion` the receipt simply exists, complete.
 function FlowReceipt() {
   const navigate = useNavigate();
-  const flowEnabled = useFeatureFlag("flow");
   const flow = useFlow();
 
   // Decided once, on the render that arrived here, and remembered so the same
@@ -107,36 +105,18 @@ function FlowReceipt() {
     animateCounts,
     COUNT_LEAD_MS + 2 * COUNT_STEP_MS,
   );
-  const streaksEnabled = useFeatureFlag("streaks");
 
   const pathsQuery = useQuery(pathsListQueryOptions);
-  const progressQuery = useQuery(progressSummaryQueryOptions(streaksEnabled));
+  const progressQuery = useQuery(progressSummaryQueryOptions());
 
   // No record at all: a direct/stale visit (the flow already ended and was
   // cleared, or never existed). Redirect rather than render a receipt for
   // nothing (§5.5: "reads the record. If none, redirect to /").
   useEffect(() => {
-    if (flowEnabled && flow === null) {
+    if (flow === null) {
       navigate({ to: "/", replace: true });
     }
-  }, [flowEnabled, flow, navigate]);
-
-  if (!flowEnabled) {
-    return (
-      <main className="page">
-        <Breadcrumbs current="Flow" />
-        <StateCard testid="flow-done-unavailable">
-          <h2 className="text-lg font-semibold">Flow isn't available.</h2>
-          <p className="mx-auto mt-2 max-w-[24rem] text-sm leading-6 text-mist">
-            Head back home — there's nothing to show here.
-          </p>
-          <Link to="/" className="mt-5 inline-block text-sm text-teal">
-            Back home
-          </Link>
-        </StateCard>
-      </main>
-    );
-  }
+  }, [flow, navigate]);
 
   if (flow === null) return null;
 

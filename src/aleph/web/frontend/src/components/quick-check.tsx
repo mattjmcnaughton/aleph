@@ -6,6 +6,7 @@
 import { useState } from "react";
 import type { LessonAttempt, QuickCheck } from "../lib/api";
 import { Markdown } from "./markdown";
+import { ModelKeyPrompt } from "./model-key-prompt";
 import { ReasoningField, ReasoningReveal } from "./quick-check-reasoning";
 import { CheckIcon, PRIMARY_CTA } from "./state-card";
 
@@ -18,6 +19,7 @@ export function QuickCheckBlock({
   onFollowUp,
   answeringFollowUp,
   followUpErrored,
+  keyRequired = false,
 }: {
   quickCheck: QuickCheck;
   reveal: LessonAttempt | null;
@@ -27,6 +29,8 @@ export function QuickCheckBlock({
   onFollowUp: (answer: string) => void;
   answeringFollowUp: boolean;
   followUpErrored: boolean;
+  /** The attempt or follow-up was refused for want of an OpenRouter key. */
+  keyRequired?: boolean;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [reasoning, setReasoning] = useState("");
@@ -113,6 +117,7 @@ export function QuickCheckBlock({
         </div>
       </fieldset>
 
+      {keyRequired ? <ModelKeyPrompt /> : null}
       {revealed ? (
         <>
           <OutcomeReveal reveal={reveal} />

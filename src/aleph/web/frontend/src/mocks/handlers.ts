@@ -20,8 +20,8 @@ import { tutorHandlers } from "./tutor";
 
 /**
  * The default identity: a plain, non-admin learner. Exported on its own — like
- * `adminUser` below — so a test can vary one field (AL-230 serves a learner
- * holding a per-user `tutor` override) without respelling the whole user, or
+ * `adminUser` below — so a test can vary one field (`noModelKeySession` below
+ * serves it without an AI key) without respelling the whole user, or
  * reaching through the session union's nullable `user` to spread it.
  */
 export const learnerUser: AuthUser = {
@@ -31,22 +31,20 @@ export const learnerUser: AuthUser = {
   email: "learner@example.com",
   is_admin: false,
   model_allowlist: [],
-  // `tutor`, `streaks`, and `analyst` all now default **on** in
-  // the real `FLAG_DEFAULTS` registry (AL-203/AL-270, Streaks TDD D7, Phase 3
-  // TDD D10, Phase 6 TDD D12 — all five launched flags run the same
-  // dark-then-flip playbook). The fake learner ships them off anyway: this
-  // fixture's job is to make every gated surface opt in explicitly via
-  // `server.use(...)`, so a test proves the gate itself
-  // (`routers/v1/beats.py`'s own `require_analyst_enabled`, and its Phase
-  // 2/5/3 twins) rather than inheriting an accident of whatever the backend
-  // default happens to be this week.
-  feature_flags: { tutor: false, streaks: false, analyst: false },
+  has_model_key: true,
 };
 
 export const authenticatedSession: AuthSession = {
   authenticated: true,
   provider: "keycloak",
   user: learnerUser,
+};
+
+/** The same learner before they have saved an OpenRouter key: no AI at all. */
+export const noModelKeySession: AuthSession = {
+  authenticated: true,
+  provider: "keycloak",
+  user: { ...learnerUser, has_model_key: false },
 };
 
 /**
@@ -64,8 +62,7 @@ export const adminUser: AuthUser = {
   email: "admin@example.com",
   is_admin: true,
   model_allowlist: [...ADMIN_MODEL_ALLOWLIST],
-  // Admins dogfood the tutor before launch (ADMIN_DEFAULT_FLAGS, AL-203).
-  feature_flags: { tutor: true },
+  has_model_key: true,
 };
 
 export const adminSession: AuthSession = {

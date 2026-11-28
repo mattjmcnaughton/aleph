@@ -29,7 +29,7 @@ describe("App shell + auth gate", () => {
     // App chrome is present when signed in.
     expect(screen.getByRole("link", { name: "Aleph home" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New path" })).toBeTruthy();
+    expect(screen.getByTestId("new-menu-button")).toBeTruthy();
   });
 
   it("does not offer retired flashcards or Settings surfaces", async () => {

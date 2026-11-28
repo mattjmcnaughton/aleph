@@ -15,8 +15,13 @@ class SaveModelKeyRequest(BaseModel):
 
 
 class ModelKeyDTO(BaseModel):
-    """The learner's key as shown: never the key, only its last four characters."""
+    """The learner's key as shown: never the key, only its last four characters.
 
+    ``available`` is false while ``MODEL_KEY_ENCRYPTION_KEY`` is unset, so no key
+    can be saved; the shared key pays for every model call meanwhile.
+    """
+
+    available: bool
     source: Literal["own", "provisioned"] | None
     hint: str | None
     limit_usd: Decimal | None

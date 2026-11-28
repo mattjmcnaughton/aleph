@@ -159,31 +159,7 @@ just dev-fe   # Frontend dev server
 
 The API will be available at `http://localhost:8000`. Interactive docs at `http://localhost:8000/docs`.
 
-**Seeing the tutor and the shaping rail locally.** Nothing to configure: `tutor`
-and `shaping` are both launched and default **on** in code
-([`api.md`](api.md#feature-flags-admin-apiv1admin-al-203)), so a fresh clone with
-no `.env` shows both surfaces to every account. Sign in as the realm's `dev` user
-and the in-lesson rail and the path view's shaping mark are simply there.
-
-This is deliberate: for most of Phase 2 and 2B these flags defaulted **off**, and
-the local story was "sign in as `admin-dev` or set an environment variable, or the
-feature you are working on answers `404`" — a papercut on every fresh clone and a
-confusing first run for anyone who had not read this paragraph. A launched feature
-should be on by default everywhere, including on a laptop.
-
-**Turning one off locally** — to reproduce a `404` gate, or to check how a surface
-degrades — is the same lever production uses, in `.env`:
-
-```bash
-FEATURE_FLAG_DEFAULTS=shaping:off      # or tutor:off, or tutor:off,shaping:off
-```
-
-An explicit `:off` outranks the code default *and* the admin baseline, so it
-silences admin accounts too. A phase still under construction should register its
-flag `False` and ride `ADMIN_DEFAULT_FLAGS`, exactly as these two did — that
-posture is unchanged, it just no longer applies to a launched feature
-([deploy.md](deploy.md#launching-a-flagged-phase-al-270--al-370)). Two things
-that are not flag problems: the rail's entry only renders on a **`ready`** path
+**Seeing the shaping rail's branches locally.** The rail's entry only renders on a **`ready`** path
 (sending is `409` before the outline exists), and a real model proposes when it
 judges an ask concrete. To force the branches, run on the
 deterministic stub (`MODEL_DEFAULT=stub` — what `scripts/e2e_backend.py` wires for
@@ -193,9 +169,8 @@ the message: `[force-proposal-add]`, `[force-proposal-revise]`,
 (`services/stub_model.py`).
 
 **Seeing the analyst (`beats`/`briefs`) locally, and the honest limit on `just
-dev-be` alone.** Nothing to configure: `analyst` is now launched and defaults
-**on** in code, the same as `tutor`/`shaping` above, so a fresh clone with no
-`.env` shows the deploy form and the Beats section on home to the `dev` user
+dev-be` alone.** Nothing to configure: every feature is on for every
+account, so a fresh clone with no `.env` shows the deploy form and the Beats section on home to the `dev` user
 too — no admin sign-in required.
 
 That gets the surface rendering, but **`just dev-be` on its own cannot
@@ -276,7 +251,7 @@ Tests are organized by type (see [`ci.md`](ci.md) for the CI job that runs each)
 - `tests/external/` — live-provider contract tests, opt-in via `just test-external`.
 
 Use `@pytest.mark.external` for tests that hit external services (they must skip cleanly
-without `OPENROUTER_API_KEY`); CI never runs them. Tag a test that proves a PRD workflow
+without `OPENROUTER_API_KEY`, the developer's own key, which only those tests read); CI never runs them. Tag a test that proves a PRD workflow
 with `@pytest.mark.workflow("W1")` — shared vocabulary only, no enforcement machinery.
 
 ## Docker (the production image)
@@ -336,7 +311,7 @@ the card again if persistence failed. No permission request is made here.
 Standalone navigation audit (#261): home has New/Continue/row navigation;
 `new`, `beats.new`, `flow.new`, `flow.done`, path, lesson, Beat and Brief routes
 have breadcrumbs and/or the shared Aleph home link, including loading, refused,
-failed, unavailable and flag-off states. Flow setup also has Not now, its receipt
+failed and unavailable states. Flow setup also has Not now, its receipt
 has Back home, and a running Flow has End flow. The root error has Back to your
 paths. Sign-in has Continue with the provider; its error now also has Back to
 sign in, which clears the error without browser controls. Shared chrome and

@@ -27,7 +27,6 @@ import { StreakChip } from "../components/streak-chip";
 import { StreakLine } from "../components/streak-line";
 import { Workspace } from "../components/workspace";
 import { sessionQueryOptions } from "../lib/auth";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { levelLabel } from "../lib/onboarding";
 import { makePollingRefetchInterval } from "../lib/polling";
 import { type DeletePath, useDeletePath } from "../lib/use-delete-path";
@@ -136,34 +135,24 @@ function Home() {
     refetchInterval: stalled ? false : makePollingRefetchInterval(pathsListPollConfig),
   });
 
-  // Streaks (Streaks TDD §8): flag-gated (`skipToken` when off — no request,
-  // no rendered surface) and un-polled (§7 — nothing about a streak arrives
+  // Streaks (Streaks TDD §8): un-polled (§7 — nothing about a streak arrives
   // asynchronously). `progressQuery.data` flows straight into `StreakLine`/
   // `ActivityStrip`/`StreakChip` without a branch on `isError` anywhere here:
   // those components already render nothing for `undefined`, which is what
   // makes a failed summary query fail as decoration (TDD §5.4's last row)
   // rather than as a route that forgot to guard it.
-  const streaksEnabled = useFeatureFlag("streaks");
-  const progressQuery = useQuery(progressSummaryQueryOptions(streaksEnabled));
+  const progressQuery = useQuery(progressSummaryQueryOptions());
   const pathStreaks = new Map<string, PathStreak>(
     (progressQuery.data?.paths ?? []).map((streak) => [streak.path_id, streak]),
   );
 
   // The Beats section (Phase 6 TDD §8, AL-530): a section **beside** "Your
   // paths", never merged (PRD §4.10 — a Beat is not a path, and Aleph never
-  // blurs them for the learner). `enabled` off means `skipToken` — no
-  // request, no rendered section — and unlike the paths list this query is
+  // blurs them for the learner). Unlike the paths list this query is
   // never polled (TDD §7: "nothing polls the beats list"), so it is a plain
   // `useQuery` with no `refetchInterval` at all.
-  const analystEnabled = useFeatureFlag("analyst");
-  const beatsQuery = useQuery(beatsListQueryOptions(analystEnabled));
+  const beatsQuery = useQuery(beatsListQueryOptions());
   const beats = beatsQuery.data?.beats;
-
-  // Flow (flow TDD D10): default on in this feature branch, client-only gate — there
-  // is no route to 404, so `FlowDoor` itself decides whether it has anything
-  // to show once this says the surface exists at all.
-  const flowEnabled = useFeatureFlag("flow");
-  const summaryEnabled = useFeatureFlag("learning_summary");
 
   // Armed only while some row is still non-terminal; a poll that resolves the
   // last one flips this false and tears the timer down.
@@ -234,17 +223,15 @@ function Home() {
   const unreadTotal = (beats ?? [])
     .filter(hasUnreadBriefs)
     .reduce((total, beat) => total + beat.unread_count, 0);
-  const beatsPromoted = analystEnabled && unreadTotal > 0;
+  const beatsPromoted = unreadTotal > 0;
   const sortedBeats = [...(beats ?? [])].sort(
     (a, b) => Number(hasUnreadBriefs(b)) - Number(hasUnreadBriefs(a)),
   );
 
   // Beats live in a section beside "Your paths", not mixed into it — the same
   // row grammar (title, a line of state) with a different verb (PRD §3/§4.10),
-  // now literally the same `ListRow`. `analystEnabled` guards the whole
-  // section, not just the query: flag off means no rendered surface at all,
-  // not an empty one.
-  const beatsSection = analystEnabled ? (
+  // now literally the same `ListRow`.
+  const beatsSection = (
     <section data-testid="beats-section" data-promoted={String(beatsPromoted)}>
       <SectionHeader
         kicker="Your beats"
@@ -286,7 +273,7 @@ function Home() {
         )}
       </div>
     </section>
-  ) : null;
+  );
 
   return (
     <Workspace testid="paths-switcher" width="switcher">
@@ -309,13 +296,8 @@ function Home() {
           ) : null}
         </div>
 
-        {/* One control for both kinds of top-level thing (a path, a Beat) —
-            a menu when the analyst flag makes that a real choice, and the
-            plain "New path" button it has always been when it does not. */}
-        <NewMenu
-          triggerRef={newPathRef}
-          items={analystEnabled ? [NEW_PATH_ITEM, NEW_BEAT_ITEM] : [NEW_PATH_ITEM]}
-        />
+        {/* One control for both kinds of top-level thing (a path, a Beat). */}
+        <NewMenu triggerRef={newPathRef} items={[NEW_PATH_ITEM, NEW_BEAT_ITEM]} />
       </div>
 
       <InstallCard />
@@ -328,8 +310,9 @@ function Home() {
         <div className="min-w-0 lg:col-start-1">
           {/* One tap back into yesterday's work, above everything else. */}
           <ContinueCard path={resumeTarget} />
-          {flowEnabled ? <FlowDoor paths={paths} /> : null}
-          {summaryEnabled ? <LearningDoor /> : null}
+          {/* `FlowDoor` decides itself whether it has anything to show. */}
+          <FlowDoor paths={paths} />
+          <LearningDoor />
         </div>
 
         {/* A Brief waiting to be read outranks the day's state, so a promoted
@@ -341,7 +324,7 @@ function Home() {
           className="lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-6"
         >
           {/* Both read straight off `progressQuery.data` and render nothing
-              when it is `undefined`: loading, flag off, or a failed GET all
+              when it is `undefined`: loading or a failed GET both
               look the same to the paths list, which is the whole point. No
               wrapper when there is nothing to show: an empty decoration must
               not even cost the layout a gap. */}

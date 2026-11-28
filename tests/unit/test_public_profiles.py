@@ -74,7 +74,6 @@ def _source(**overrides: object) -> SourceItem:
         "owner_display_name": "Matt McNaughton",
         "owner_handle": "matt",
         "owner_profile_public": True,
-        "profiles_enabled": True,
     }
     values.update(overrides)
     return SourceItem(**values)  # type: ignore[arg-type]
@@ -92,7 +91,6 @@ def test_a_public_source_is_credited() -> None:
         {"shared": False},
         {"owner_profile_public": False},
         {"owner_handle": None},
-        {"profiles_enabled": False},
     ],
 )
 def test_a_source_that_is_not_public_is_not_credited(overrides: dict) -> None:

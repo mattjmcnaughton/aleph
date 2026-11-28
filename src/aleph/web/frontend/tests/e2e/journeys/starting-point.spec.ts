@@ -5,7 +5,7 @@
 // path. Against the stub backend: the stub writes two prerequisite and three
 // core questions whose right option says "principle", and its grader counts a
 // Why as solid at 12+ words with "because". So the standings below are
-// deterministic. The flag is dark, so the admin learner runs it.
+// deterministic.
 //
 // `E2E_DEMO=1` slows the run down and records it (the demo video).
 

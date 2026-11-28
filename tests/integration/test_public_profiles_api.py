@@ -24,7 +24,7 @@ from aleph.repositories import BeatRepository, BriefRepository, NewSource
 from aleph.services import generation as gen_module
 from tests._bearer_fakes import USERINFO, fake_authenticator, mint
 
-from .conftest import CollectingSpawn, _disable_flag_globally, stub_resolver
+from .conftest import CollectingSpawn, stub_resolver
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -62,10 +62,7 @@ class StubOAuthClient:
 
 
 @pytest.fixture
-def app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
-    from .conftest import _enable_flag_globally
-
-    _enable_flag_globally(monkeypatch, "public_profiles")
+def app() -> FastAPI:
     return create_app()
 
 
@@ -358,7 +355,7 @@ async def test_the_brief_list_is_paginated(
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("withdraw", ["unshare", "profile_off", "delete", "flag_off"])
+@pytest.mark.parametrize("withdraw", ["unshare", "profile_off", "delete"])
 @pytest.mark.anyio
 async def test_withdrawing_closes_every_read_immediately(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch, withdraw: str
@@ -401,22 +398,19 @@ async def test_withdrawing_closes_every_read_immediately(
                     "profile_show_activity": True,
                 },
             )
-        elif withdraw == "delete":
+        else:
             await a.delete(f"/api/v1/paths/{path}")
             await a.delete(f"/api/v1/beats/{beat}")
-        else:
-            _disable_flag_globally(monkeypatch, "public_profiles")
 
         for url in urls:
             assert (await anon.get(url)).status_code == 404, url
         profile = await anon.get("/api/v1/public/profiles/matt")
-        if withdraw in ("profile_off", "flag_off"):
+        if withdraw == "profile_off":
             assert profile.status_code == 404
         else:
             assert profile.json()["paths"] == profile.json()["beats"] == []
-        # The other owner is untouched, unless the kill switch closed everyone.
-        expected = 404 if withdraw == "flag_off" else 200
-        assert (await anon.get(c_url)).status_code == expected
+        # The other owner is untouched.
+        assert (await anon.get(c_url)).status_code == 200
 
 
 @pytest.mark.anyio
@@ -540,19 +534,6 @@ async def test_handles_are_unique_validated_and_permanent(
         )
         assert locked.status_code == 409
         assert locked.json()["error"]["code"] == "handle_locked"
-
-
-@pytest.mark.anyio
-async def test_owner_routes_hide_behind_the_flag(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _disable_flag_globally(monkeypatch, "public_profiles")
-    async with _client(app) as a:
-        a_id = await _sign_in(a, monkeypatch, A)
-        path = await _seed_path(a_id, "Rust ownership")
-        assert (await a.get("/api/v1/account/public-profile")).status_code == 404
-        put = await a.put(f"/api/v1/paths/{path}/shared", json={"shared": True})
-        assert put.status_code == 404
 
 
 @pytest.mark.anyio

@@ -19,7 +19,6 @@ from httpx import ASGITransport, AsyncClient
 from aleph import db
 from aleph.app import create_app
 from aleph.bearer import get_bearer_authenticator
-from aleph.config import settings
 from aleph.models import QuickCheck
 from aleph.services import api_keys
 from aleph.services import generation as gen_module
@@ -46,11 +45,6 @@ def spawn(monkeypatch: pytest.MonkeyPatch) -> CollectingSpawn:
     )
     monkeypatch.setattr(gen_module.generation_orchestrator, "_spawn", collector)
     return collector
-
-
-@pytest.fixture
-def mcp_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:on")
 
 
 def _client(app: FastAPI) -> AsyncClient:
@@ -127,7 +121,7 @@ async def _ready_path(client: AsyncClient, spawn: CollectingSpawn) -> dict[str, 
 
 @pytest.mark.anyio
 async def test_requests_without_a_bearer_token_are_401_with_resource_metadata(
-    app: FastAPI, mcp_on: None
+    app: FastAPI,
 ) -> None:
     async with _client(app) as client:
         resp = await client.post(
@@ -141,9 +135,7 @@ async def test_requests_without_a_bearer_token_are_401_with_resource_metadata(
 
 
 @pytest.mark.anyio
-async def test_an_identity_provider_token_is_never_accepted(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_an_identity_provider_token_is_never_accepted(app: FastAPI) -> None:
     # Valid for /api/v1, but /mcp takes only Aleph's own tokens (no passthrough).
     _as(app, USERINFO)
     async with _client(app) as client:
@@ -155,24 +147,7 @@ async def test_an_identity_provider_token_is_never_accepted(
 
 
 @pytest.mark.anyio
-async def test_the_mcp_flag_off_hides_the_server(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "mcp:off")
-    _as(app, USERINFO)
-    async with _client(app) as client:
-        resp = await client.post(
-            "/mcp",
-            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
-            headers=await _auth(client),
-        )
-    assert resp.status_code == 404
-
-
-@pytest.mark.anyio
-async def test_initialize_negotiates_and_lists_tools(
-    app: FastAPI, mcp_on: None
-) -> None:
+async def test_initialize_negotiates_and_lists_tools(app: FastAPI) -> None:
     _as(app, USERINFO)
     async with _client(app) as client:
         init = await _rpc(client, "initialize", {"protocolVersion": "2025-06-18"})
@@ -237,7 +212,7 @@ async def test_initialize_negotiates_and_lists_tools(
 
 @pytest.mark.anyio
 async def test_create_rename_and_read_a_path(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn
+    app: FastAPI, spawn: CollectingSpawn
 ) -> None:
     _as(app, USERINFO)
     async with _client(app) as client:
@@ -265,7 +240,7 @@ async def test_create_rename_and_read_a_path(
 
 @pytest.mark.anyio
 async def test_api_errors_come_back_as_tool_errors(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn
+    app: FastAPI, spawn: CollectingSpawn
 ) -> None:
     _as(app, USERINFO)
     async with _client(app) as client:
@@ -296,7 +271,7 @@ async def test_api_errors_come_back_as_tool_errors(
 @pytest.mark.anyio
 @pytest.mark.workflow("W6")
 async def test_reads_and_exports_hide_the_answer_until_the_learner_attempts(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn
+    app: FastAPI, spawn: CollectingSpawn
 ) -> None:
     _as(app, USERINFO)
     async with _client(app) as client:
@@ -342,7 +317,7 @@ async def test_reads_and_exports_hide_the_answer_until_the_learner_attempts(
 
 @pytest.mark.anyio
 async def test_an_assistant_imports_a_path_and_the_learner_works_it(
-    app: FastAPI, mcp_on: None, spawn: CollectingSpawn
+    app: FastAPI, model_keys_needed: None, spawn: CollectingSpawn
 ) -> None:
     from tests.integration.test_path_import_api import body as import_body
 

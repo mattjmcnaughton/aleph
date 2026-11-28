@@ -6,9 +6,11 @@ import {
   type StartingPointResult,
   answerStartingPoint,
   createStartingPoint,
+  isModelKeyRequired,
   isRateLimited,
 } from "../lib/api";
 import { levelLabel } from "../lib/onboarding";
+import { ModelKeyPrompt } from "./model-key-prompt";
 
 // "Check what you know" on New path (docs/prds/starting-point.md). A few
 // questions on the Topic, each with an optional Why, then a result that
@@ -31,7 +33,7 @@ const STANDING: Record<Standing, { label: string; tone: string }> = {
 };
 
 type Step =
-  | { kind: "idle"; error?: "failed" | "limited" }
+  | { kind: "idle"; error?: "failed" | "limited" | "key" }
   | { kind: "asking" }
   | {
       kind: "answering";
@@ -39,7 +41,8 @@ type Step =
       index: number;
       picks: (number | null)[];
       whys: string[];
-      error?: boolean;
+      /** `"key"`: refused for want of an OpenRouter key. */
+      error?: boolean | "key";
     }
   | { kind: "grading"; check: StartingPoint; picks: (number | null)[]; whys: string[] }
   | {
@@ -82,7 +85,10 @@ export function StartingPointCard({
         whys: check.questions.map(() => ""),
       });
     } catch (error) {
-      setStep({ kind: "idle", error: isRateLimited(error) ? "limited" : "failed" });
+      setStep({
+        kind: "idle",
+        error: isModelKeyRequired(error) ? "key" : isRateLimited(error) ? "limited" : "failed",
+      });
     }
   }
 
@@ -108,14 +114,14 @@ export function StartingPointCard({
         useLines: result.guidance_lines.map(() => true),
         applied: false,
       });
-    } catch {
+    } catch (error) {
       setStep({
         kind: "answering",
         check,
         index: check.questions.length - 1,
         picks,
         whys,
-        error: true,
+        error: isModelKeyRequired(error) ? "key" : true,
       });
     }
   }
@@ -123,7 +129,8 @@ export function StartingPointCard({
   if (step.kind === "idle") {
     return (
       <div className="mt-6" data-testid="starting-point">
-        {step.error ? (
+        {step.error === "key" ? <ModelKeyPrompt spacing="mb-3" /> : null}
+        {step.error && step.error !== "key" ? (
           <p role="alert" className="mb-2 text-sm leading-6 text-danger">
             {step.error === "limited"
               ? "You've checked what you know enough for today. Try again tomorrow."
@@ -237,7 +244,8 @@ export function StartingPointCard({
             />
           </div>
         ) : null}
-        {step.error ? (
+        {step.error === "key" ? <ModelKeyPrompt spacing="mt-3" /> : null}
+        {step.error === true ? (
           <p role="alert" className="mt-3 text-sm leading-6 text-danger">
             Aleph couldn't check your answers just now. They're kept; try again.
           </p>

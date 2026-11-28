@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_V1_BASE, type AuthSession } from "../lib/api";
-import { adminSession, learnerUser } from "../mocks/handlers";
+import { adminSession } from "../mocks/handlers";
 import { seedLesson } from "../mocks/lessons";
 import { ADMIN_MODEL_ALLOWLIST } from "../mocks/models";
 import { seedPath } from "../mocks/paths";
@@ -25,8 +25,8 @@ import { App } from "./app";
 // composer's state machine is exercised over a real stream rather than a stub.
 //
 // Two rules these tests exist to pin:
-//  1. **The entry point is gated twice** — `useFeatureFlag("tutor")` AND the
-//     lesson having generated content. Neither renders a disabled affordance.
+//  1. **The entry point is gated** on the lesson having generated content. The
+//     gate never renders a disabled affordance.
 //  2. **One tree, two CSS presentations.** Open/closed is plain shared JS state;
 //     sheet-vs-docked is classes only. jsdom has no CSS, so the assertion is on
 //     the class list — which is precisely the point: nothing in JS may branch on
@@ -34,13 +34,6 @@ import { App } from "./app";
 
 const PATH_ID = "p1000000-0000-4000-8000-000000000001";
 const LESSON_ID = "les-tutor";
-
-/** A plain learner with the dark flag flipped on for them (a per-user override). */
-const flagOnSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { tutor: true } },
-};
 
 function useSession(session: AuthSession) {
   server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
@@ -128,23 +121,7 @@ function scrollUp(thread: HTMLElement): void {
 }
 
 describe("Tutor rail — entry point gating", () => {
-  it("[AL-230] renders no entry point at all when the `tutor` flag is off", async () => {
-    // The default fake learner ships dark (`feature_flags: {tutor: false}`).
-    seedReadyLesson();
-    await gotoLesson();
-    await screen.findByTestId("lesson-read-passage");
-
-    expect(screen.queryByTestId("tutor-rail-mark")).toBeNull();
-    expect(screen.queryByTestId("tutor-rail")).toBeNull();
-    expect(screen.queryByTestId("tutor-rail-column")).toBeNull();
-    // Dark means dark: the gated-off surface costs no request at all, which is
-    // what `skipToken` on the conversation query buys. A hidden-but-fetching
-    // rail would put Phase 2 load on every Phase 1 learner.
-    expect(tutorReadCount()).toBe(0);
-  });
-
   it("[AL-230] shows the mark when the flag is on and the lesson has generated content", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
 
@@ -154,7 +131,6 @@ describe("Tutor rail — entry point gating", () => {
   });
 
   it("[AL-230] renders no entry point for a lesson whose content has not generated", async () => {
-    useSession(flagOnSession);
     seedPath({ id: PATH_ID, topic: "TypeScript", level: "some_experience" });
     seedLesson({ id: "les-generating", path_id: PATH_ID, pollsRemaining: 50 });
     await gotoLesson("les-generating");
@@ -169,7 +145,6 @@ describe("Tutor rail — entry point gating", () => {
     // is an ordinary state, not a corner. The lesson view refuses to show the
     // passage; the tutor must refuse too, or it would answer questions about a
     // Read passage the learner has not been given.
-    useSession(flagOnSession);
     seedPath({ id: PATH_ID, topic: "TypeScript", level: "some_experience" });
     seedLesson({ id: "les-locked", path_id: PATH_ID, unlock_state: "locked" });
     await gotoLesson("les-locked");
@@ -183,7 +158,6 @@ describe("Tutor rail — entry point gating", () => {
 
 describe("Tutor rail — one tree, two CSS presentations (D12)", () => {
   it("[AL-230] mounts a single rail carrying both the sheet and the docked-column classes", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -214,7 +188,6 @@ describe("Tutor rail — one tree, two CSS presentations (D12)", () => {
     });
     // Wide enough that the lesson column does not cap the rail below 432px.
     vi.stubGlobal("innerWidth", 1600);
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -239,7 +212,6 @@ describe("Tutor rail — one tree, two CSS presentations (D12)", () => {
   });
 
   it("secondary actions stay behind Tutor options and Escape returns to the disclosure", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -254,7 +226,6 @@ describe("Tutor rail — one tree, two CSS presentations (D12)", () => {
   });
 
   it("[AL-230] collapse closes the rail and restores the mark (shared open state)", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -269,7 +240,6 @@ describe("Tutor rail — one tree, two CSS presentations (D12)", () => {
 
 describe("Tutor rail — empty state, chip and suggestions", () => {
   it("[AL-230] names what the tutor can see and offers the suggestion vocabulary", async () => {
-    useSession(flagOnSession);
     seedReadyLesson({ title: "Generic constraints" });
     await gotoLesson();
     await openRail();
@@ -292,7 +262,6 @@ describe("Tutor rail — empty state, chip and suggestions", () => {
   });
 
   it("[AL-230] states the scope in the context chip — Reading · lesson title", async () => {
-    useSession(flagOnSession);
     seedReadyLesson({ title: "Generic constraints" });
     await gotoLesson();
     await openRail();
@@ -303,7 +272,6 @@ describe("Tutor rail — empty state, chip and suggestions", () => {
   });
 
   it("[AL-230] a suggestion sends as typed content tagged `source: suggestion`", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -325,7 +293,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
     // The wait is the provider's, and it is seconds long. A turn is persisted
     // whole or not at all (D2), so the cached thread cannot show the question
     // until the whole reply has landed — the rail shows it in the meantime.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: [] });
     seedReadyLesson();
     await gotoLesson();
@@ -344,7 +311,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
   });
 
   it("[AL-230] says the tutor is thinking until the first token, then gets out of the way", async () => {
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: [] });
     seedReadyLesson();
     await gotoLesson();
@@ -359,7 +325,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
   });
 
   it("[AL-230] replaces the thinking indicator with the reply as soon as a delta lands", async () => {
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["Think of ", "a constraint"] });
     seedReadyLesson();
     await gotoLesson();
@@ -380,7 +345,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
     // Showing the question instantly is worth nothing if it is shown below the
     // fold, and the thread has never scrolled itself. Asking is the learner
     // saying they want to be where their question is.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: [] });
     seedReadyLesson();
     seedConversation(LESSON_ID, [
@@ -404,7 +368,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
     // Once they scroll away from the tail they are reading, not waiting. A rail
     // that re-pinned them on every delta would take what they are reading off
     // screen several times a second.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["Think of "] });
     seedReadyLesson();
     await gotoLesson();
@@ -428,7 +391,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
     // the appended pair were not on screen by that same render, every send would
     // blink its whole turn out and back. Holding TanStack's notifications is how
     // that is stated — the settled pair has to be rendered without one.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["A constraint is a promise."] });
     seedReadyLesson();
     await gotoLesson();
@@ -458,7 +420,6 @@ describe("Tutor rail — the live turn (PRD §5.6)", () => {
 
 describe("Tutor rail — composer state machine", () => {
   it("[AL-230] disables the composer and offers stop while a reply is in flight", async () => {
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["Think of ", "a constraint"] });
     seedReadyLesson();
     await gotoLesson();
@@ -474,7 +435,6 @@ describe("Tutor rail — composer state machine", () => {
   });
 
   it("[AL-230] a completed stream appends the turn to the thread and clears the composer", async () => {
-    useSession(flagOnSession);
     configureTutor({ replyDeltas: ["A constraint is ", "a promise."] });
     seedReadyLesson();
     await gotoLesson();
@@ -494,7 +454,6 @@ describe("Tutor rail — composer state machine", () => {
   });
 
   it("[AL-230] stop aborts the reply and restores the question to the composer", async () => {
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["half a sen"] });
     seedReadyLesson();
     await gotoLesson();
@@ -516,7 +475,6 @@ describe("Tutor rail — composer state machine", () => {
   });
 
   it("[AL-230] a failed reply discards the partial text, keeps the question, and retries it", async () => {
-    useSession(flagOnSession);
     configureTutor({
       replyDeltas: ["half an ans"],
       failWith: { code: "upstream_error", message: "The tutor didn't answer." },
@@ -559,7 +517,6 @@ describe("Tutor rail — composer state machine", () => {
   });
 
   it("[AL-230] a pre-stream failure envelope reads as a failed reply, not a dead spinner", async () => {
-    useSession(flagOnSession);
     configureTutor({
       preStreamError: { status: 409, code: "conflict", message: "A reply is already in flight." },
     });
@@ -578,7 +535,6 @@ describe("Tutor rail — composer state machine", () => {
 
 describe("Tutor rail — Shift+Enter sends", () => {
   it("[AL-260] Shift+Enter sends the draft as typed content", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -599,7 +555,6 @@ describe("Tutor rail — Shift+Enter sends", () => {
   // "corrects" the binding to the conventional Enter-sends, which would take a
   // line break away from every learner mid-question.
   it("[AL-260] plain Enter does not send — it is left to insert a newline", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -620,7 +575,6 @@ describe("Tutor rail — Shift+Enter sends", () => {
   });
 
   it("[AL-260] Shift+Enter mid-IME-composition does not send", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();
@@ -644,7 +598,6 @@ describe("Tutor rail — the thread", () => {
   it.each(["draft", "in-flight"] as const)(
     "same-route lesson navigation does not carry %s state into another lesson",
     async (state) => {
-      useSession(flagOnSession);
       const secondId = "les-tutor-second";
       const lessons = [LESSON_ID, secondId].map((id, index) => ({
         id,
@@ -705,7 +658,6 @@ describe("Tutor rail — the thread", () => {
   );
 
   it("reads the current lesson's conversation rather than the path's", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     server.use(
       http.get(`${API_V1_BASE}/lessons/${LESSON_ID}/conversation`, () =>
@@ -730,7 +682,6 @@ describe("Tutor rail — the thread", () => {
   });
 
   it("[AL-230] restores the lesson's existing thread when the rail opens", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     seedConversation(LESSON_ID, [
       { role: "learner", content: "Explain this simpler" },
@@ -744,7 +695,6 @@ describe("Tutor rail — the thread", () => {
   });
 
   it("[AL-230] renders tutor replies through the Markdown component", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     seedConversation(LESSON_ID, [
       { role: "tutor", content: "A constraint is a **promise** about the blank." },
@@ -758,7 +708,6 @@ describe("Tutor rail — the thread", () => {
   });
 
   it("[AL-230] carries a posed Tutor check into the cached thread (the AL-231 seam)", async () => {
-    useSession(flagOnSession);
     configureTutor({
       replyDeltas: ["One for you — this doesn't count toward the lesson."],
       check: {
@@ -788,7 +737,6 @@ describe("Tutor rail — the thread", () => {
   });
 
   it("[AL-230] new conversation confirms first, then clears the thread", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     seedConversation(LESSON_ID, [
       { role: "learner", content: "Explain this simpler" },
@@ -815,7 +763,6 @@ describe("Tutor rail — the thread", () => {
     // It must route through the same "end the stream" path stop uses: clearing
     // the thread while leaving the stream alive lets the settle path append the
     // abandoned turn onto the conversation the learner just emptied.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["Think of "] });
     seedReadyLesson();
     seedConversation(LESSON_ID, [
@@ -860,7 +807,6 @@ describe("Tutor rail — the thread", () => {
   });
 
   it("[AL-230] surfaces a failed clear instead of pretending the thread is gone", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     seedConversation(LESSON_ID, [
       { role: "learner", content: "Explain this simpler" },
@@ -894,7 +840,6 @@ describe("Tutor rail — the thread", () => {
     // D2, symmetrically: the server discards a turn whose client hung up, so the
     // client must hang up rather than run the stream to completion and write a
     // turn into the cache of a route the learner has left.
-    useSession(flagOnSession);
     configureTutor({ hang: true, replyDeltas: ["Think of "] });
     seedReadyLesson();
     await gotoLesson();
@@ -924,7 +869,6 @@ describe("Tutor rail — the thread", () => {
 
 describe("Tutor rail — admin model picker (§5.3)", () => {
   it("[AL-230] renders no picker for a non-admin learner", async () => {
-    useSession(flagOnSession);
     seedReadyLesson();
     await gotoLesson();
     await openRail();

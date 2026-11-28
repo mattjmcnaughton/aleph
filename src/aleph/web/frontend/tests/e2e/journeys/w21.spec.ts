@@ -24,14 +24,6 @@
 // The surfaces are asserted apart as well as the threads: the lesson route
 // carries no shaping affordance and the path route carries no in-lesson one.
 // One rail grammar, three surfaces, three names (CONTEXT.md).
-//
-// **What this file deliberately does not assert: the flag *off*.** The harness
-// boots one backend with `shaping:on` globally (`scripts/e2e_backend.py`, which
-// rehearses AL-370's post-launch configuration on purpose), so there is no
-// flag-off browser to drive. The dark-ship gate is covered where it can be:
-// 404s on every shaping endpoint in `tests/integration/test_shaping_api.py`, and
-// the absent rail entry in `shaping-rail.test.tsx` / `shaping-apply.test.tsx`
-// (`shapingOffSession`).
 
 import { expect, test } from "@playwright/test";
 import { DEV_STORAGE_STATE } from "../fixtures/auth";

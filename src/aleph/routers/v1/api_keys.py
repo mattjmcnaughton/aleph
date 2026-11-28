@@ -4,7 +4,7 @@ The list also carries **connections**, the apps connected through OAuth
 (``services/oauth.py``); ``DELETE`` disconnects one the same way it revokes a
 key.
 
-Behind the ``mcp`` flag (off -> ``404``). **Browser session only**, as in
+**Browser session only**, as in
 accanto: any ``Authorization`` header is ``403 browser_session_required``, so
 no key, script or agent can list, mint or revoke keys. Writes check the origin
 like every other cookie write that hands out access.
@@ -30,7 +30,6 @@ from aleph.dtos.api_keys import (
 )
 from aleph.models import ApiKey, User  # noqa: TC001 - FastAPI resolves annotations.
 from aleph.services import api_keys
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -47,16 +46,10 @@ async def require_browser_session(request: Request) -> None:
         )
 
 
-async def require_mcp_enabled(user: CurrentUser, session: Session) -> None:
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.MCP, False):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not found")
-
-
 router = APIRouter(
     prefix="/api/v1/api-keys",
     tags=["mcp"],
-    dependencies=[Depends(require_browser_session), Depends(require_mcp_enabled)],
+    dependencies=[Depends(require_browser_session), Depends(get_current_user)],
 )
 
 

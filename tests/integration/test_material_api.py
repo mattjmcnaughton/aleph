@@ -23,7 +23,7 @@ from aleph.services import generation as gen_module
 from aleph.services.material import StubMaterialReader
 from aleph.services.stub_model import _stub_respond
 
-from .conftest import CollectingSpawn, _disable_flag_globally, _enable_flag_globally
+from .conftest import CollectingSpawn
 from .test_paths_api import OWNER, _client, _poll, _sign_in
 
 if TYPE_CHECKING:
@@ -91,7 +91,6 @@ async def test_teach_this_path_stores_its_snapshot_and_grounds_each_lesson(
     prompts: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable_flag_globally(monkeypatch, "material")
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
         resp = await client.post("/api/v1/paths", json=BODY)
@@ -164,7 +163,6 @@ async def test_an_unreadable_item_fails_the_create_and_stores_nothing(
     prompts: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable_flag_globally(monkeypatch, "material")
     body = {
         **BODY,
         "material": [
@@ -188,25 +186,6 @@ async def test_an_unreadable_item_fails_the_create_and_stores_nothing(
         assert await session.scalar(select(func.count()).select_from(Path)) == 0
         assert await session.scalar(select(func.count()).select_from(Material)) == 0
     assert prompts == []
-
-
-@pytest.mark.anyio
-async def test_material_is_forbidden_while_the_flag_is_off(
-    app: FastAPI,
-    spawn: CollectingSpawn,
-    prompts: list[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _disable_flag_globally(monkeypatch, "material")
-    async with _client(app) as client:
-        await _sign_in(client, monkeypatch, OWNER)
-        resp = await client.post("/api/v1/paths", json=BODY)
-        # The flag gates Material only: an ordinary create still works.
-        plain = await client.post(
-            "/api/v1/paths", json={"topic": "Rust", "level": "new_to_it"}
-        )
-    assert resp.status_code == 403
-    assert plain.status_code == 202
 
 
 @pytest.mark.anyio
@@ -240,7 +219,6 @@ async def test_an_arxiv_paper_is_read_digested_and_taught_concept_by_concept(
     monkeypatch.setattr(
         "aleph.routers.v1.paths.default_paper_reader", lambda: StubPaperReader()
     )
-    _enable_flag_globally(monkeypatch, "material")
     body = {
         "topic": "Attention Is All You Need",
         "level": "some_experience",
@@ -323,7 +301,6 @@ async def test_a_retried_outline_reuses_the_stored_paper_digest(
     monkeypatch.setattr(
         "aleph.routers.v1.paths.default_paper_reader", lambda: StubPaperReader()
     )
-    _enable_flag_globally(monkeypatch, "material")
     body = {
         "topic": "Attention Is All You Need",
         "level": "some_experience",
@@ -353,7 +330,6 @@ async def test_an_arxiv_paper_without_html_creates_no_path(
     monkeypatch.setattr(
         "aleph.routers.v1.paths.default_paper_reader", lambda: StubPaperReader()
     )
-    _enable_flag_globally(monkeypatch, "material")
     body = {
         "topic": "Something new",
         "level": "some_experience",

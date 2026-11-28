@@ -5,7 +5,6 @@ import { type PathSummary, pathsListQueryOptions } from "../lib/api";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { PRIMARY_CTA, StateCard } from "../components/state-card";
 import { Workspace } from "../components/workspace";
-import { useFeatureFlag } from "../lib/feature-flags";
 import {
   FLOW_LENGTHS,
   type FlowOrder,
@@ -48,7 +47,6 @@ function orderFromSearch(value: string | undefined): FlowOrder {
 // surface. `<Workspace width="lesson">`, no sidebar, no rail (§2).
 function FlowSetup() {
   const navigate = useNavigate();
-  const flowEnabled = useFeatureFlag("flow");
   const search = Route.useSearch();
   const pathsQuery = useQuery(pathsListQueryOptions);
   const paths = pathsQuery.data?.paths;
@@ -88,23 +86,6 @@ function FlowSetup() {
     // (triggered by a refetch reshaping `selectablePaths`, say) returns
     // before touching it, so the learner's own picks are never overwritten.
   }, [paths, selectedIds, selectablePaths, search.paths, search.path]);
-
-  if (!flowEnabled) {
-    return (
-      <main className="page">
-        <Breadcrumbs current="Start a flow" />
-        <StateCard testid="flow-new-unavailable">
-          <h2 className="text-lg font-semibold">Flow isn't available.</h2>
-          <p className="mx-auto mt-2 max-w-[24rem] text-sm leading-6 text-mist">
-            Head back home — there's nothing to start from here.
-          </p>
-          <Link to="/" className="mt-5 inline-block text-sm text-teal">
-            Back home
-          </Link>
-        </StateCard>
-      </main>
-    );
-  }
 
   const selected = selectedIds ?? [];
   // Scope order: display order of the ready-paths list, filtered to what is

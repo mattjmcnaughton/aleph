@@ -20,6 +20,7 @@ import { AlephGlyph } from "../aleph-logo";
 import { handleComposerKeyDown } from "../../lib/composer-keys";
 import { Markdown } from "../markdown";
 import { TutorModelPicker } from "../model-picker";
+import { ModelKeyPrompt } from "../model-key-prompt";
 import { useThreadScroll } from "../use-thread-scroll";
 import type { ConversationMessage } from "../../lib/tutor";
 import { TutorCheckCard } from "./tutor-check-card";
@@ -135,7 +136,10 @@ export function TutorRail({ tutor }: { tutor: TutorRailState }) {
             </div>
           ) : null}
 
-          {tutor.status === "failed" && tutor.errorMessage ? (
+          {tutor.status === "failed" && tutor.keyRequired ? (
+            <ModelKeyPrompt spacing="mt-0" />
+          ) : null}
+          {tutor.status === "failed" && tutor.errorMessage && !tutor.keyRequired ? (
             <div
               data-testid="tutor-rail-error"
               role="alert"

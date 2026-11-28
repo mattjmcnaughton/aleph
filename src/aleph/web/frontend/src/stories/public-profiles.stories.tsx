@@ -1,6 +1,5 @@
 /// <reference types="msw-storybook-addon/csf3" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { AuthSession, AuthUser } from "../lib/api";
 import { seedPath } from "../mocks/paths";
 import {
   AI_BEAT_ID,
@@ -11,22 +10,12 @@ import {
   seedPublicWorld,
 } from "../mocks/public";
 import { AppAt } from "./app-at";
-import { sessionHandler, seedWorld, signedOutWorldSession, worldSession } from "./world";
+import { seedWorld, sessionHandler, signedOutWorldSession } from "./world";
 
 // Public profiles (docs/tdds/public-profiles.md), every real screen and state,
 // rendered by the real router against the fakes in `mocks/public.ts`. This
 // replaces the concept storyboard the design was decided on. Check each at the
 // iPhone and desktop viewports.
-
-const worldUser = worldSession.user as AuthUser;
-const profilesOnSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: {
-    ...worldUser,
-    feature_flags: { ...worldUser.feature_flags, public_profiles: true },
-  },
-};
 
 const meta = {
   title: "Screens/Public profiles",
@@ -122,16 +111,12 @@ export const Copied: Story = {
 export const SettingsOff: Story = {
   name: "Settings — profile off",
   args: { url: "/settings/public-profile" },
-  beforeEach: ({ msw }) => {
-    msw.use(sessionHandler(profilesOnSession));
-  },
 };
 
 export const SettingsOn: Story = {
   name: "Settings — profile on, choosing what to share",
   args: { url: "/settings/public-profile" },
-  beforeEach: ({ msw }) => {
-    msw.use(sessionHandler(profilesOnSession));
+  beforeEach: () => {
     configurePublicSettings({ handle: MATT.handle, profile_public: true });
   },
 };
