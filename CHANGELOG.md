@@ -1,3 +1,16 @@
+# [1.62.0](https://github.com/mattjmcnaughton/aleph/compare/v1.61.0...v1.62.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* **shaping:** undo restores the Quick check's Grading key ([d9b4670](https://github.com/mattjmcnaughton/aleph/commit/d9b4670396ad58629cc6e1d3fd8988308d97fcc3))
+
+
+### Features
+
+* **mcp:** turn the MCP server on for every learner ([7eee200](https://github.com/mattjmcnaughton/aleph/commit/7eee2002ac480293d63d0f7252ddbdcfabdb1e7a))
+* **quick-check:** ask every learner why, not only admins ([4c44479](https://github.com/mattjmcnaughton/aleph/commit/4c4447941c46a601d85e90b11e203df3b5deb45e))
+
 # [1.61.0](https://github.com/mattjmcnaughton/aleph/compare/v1.60.1...v1.61.0) (2026-11-28)
 
 
