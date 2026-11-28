@@ -138,6 +138,11 @@ production-ready default and only needs an `[env]` entry to override it.
 derived admin (D14) work for the operator's own Auth0 login with no extra
 configuration.
 
+`REPORT_BUG_EMAILS` (comma-separated emails) turns on Report bug for those
+learners only; it defaults to empty, so nobody has it until it is set. It is not
+a secret: set it with `fly secrets set` or an `[env]` entry, and it takes effect
+on the learner's next request.
+
 ## One-time cutover (order matters)
 
 App + secrets must exist before the first deploy, because `release_command` has to

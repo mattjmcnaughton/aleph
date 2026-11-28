@@ -194,6 +194,7 @@ Built and on for every learner; nothing is public until a learner turns their pr
 | **Reminder** | An opt-in daily push notification sent at the learner's chosen local hour. It nudges them to continue learning, and when a **Daily streak** is at stake it says so. At most one a day, and none on a day that is already an **Active day**. |
 | **Notification** | A push message aleph sends to a learner's phone or browser: **Path ready** (outline ready, refused or failed), **Reminder**, or **Brief published** (never **Skipped**), each independently switchable by the learner. It carries plain words and an opening target, never lesson or Brief content. |
 | **Device** | One browser or **Home Screen app** where a learner allowed Notifications; an Account can have several. It belongs to whichever Account registered it last and is removed on sign-out or when reported gone. |
+| **Bug report** | A short note a listed learner files about Aleph itself (a bug, idea or fix) with the Report bug bubble or Ctrl/⌘ + ., plus allowlisted diagnostics (route template, build, window size, recent API call shapes, error class names), never page content. Kept in Aleph only; open, done or won't do. Not learning activity. |
 
 ## Design
 

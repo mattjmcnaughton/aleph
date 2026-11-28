@@ -28,6 +28,9 @@ class UserDTO(BaseModel):
     # ``MODEL_ALLOWLIST`` (TDD §14/D14). Populated for admins, ``[]`` for
     # everyone else.
     model_allowlist: list[str] = []
+    # Report bug (mirrored from accanto's TDD 21): true only for learners
+    # listed in ``REPORT_BUG_EMAILS``; the SPA shows the bubble off this.
+    report_bug: bool = False
     # The learner's resolved feature flags (AL-203): every flag in the code
     # registry mapped to its effective value for *this* user. The resolution
     # order is stated once, in ``aleph.services.feature_flags``' module

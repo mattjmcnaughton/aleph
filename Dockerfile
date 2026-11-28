@@ -26,7 +26,10 @@ RUN pnpm install --frozen-lockfile
 FROM frontend-deps AS frontend-build
 
 COPY src/aleph/web/frontend ./
-RUN pnpm run build
+# Report bug attaches the build to each report (`lib/bug-report.ts`); anything
+# that is not a commit SHA, such as the default `unknown`, reads as `dev`.
+ARG GIT_SHA=unknown
+RUN VITE_BUILD_SHA="$GIT_SHA" pnpm run build
 
 FROM python:3.12-slim AS backend-build
 

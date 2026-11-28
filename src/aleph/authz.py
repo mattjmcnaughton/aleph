@@ -36,3 +36,10 @@ def is_admin(user: User, settings: Settings) -> bool:
         return False
     domain = user.email.rsplit("@", 1)[1].lower()
     return domain in settings.admin_email_domain_set
+
+
+def can_report_bug(user: User, settings: Settings) -> bool:
+    """Whether ``user`` has Report bug: their verified email is listed in
+    ``REPORT_BUG_EMAILS`` (compared case-insensitively). Admin status and
+    everything else play no part; a missing email never matches."""
+    return bool(user.email) and user.email.lower() in settings.report_bug_email_set
