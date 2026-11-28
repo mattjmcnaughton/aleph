@@ -4,6 +4,7 @@
 // `/api/v1` (TDD §6); the OIDC flow lives at unversioned `/auth/*`.
 
 import { queryOptions, skipToken } from "@tanstack/react-query";
+import { recordCall } from "./bug-report";
 import { clientHeaders } from "./client-headers";
 
 const API_BASE = import.meta.env?.VITE_API_URL ?? "";
@@ -76,13 +77,24 @@ export async function apiErrorFrom(res: Response): Promise<ApiError> {
 
 /** Fetch wrapper: prefixes the API base, unwraps JSON, and raises ApiError. */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: clientHeaders(init?.headers),
-  });
-  if (!res.ok) {
-    throw await apiErrorFrom(res);
+  const method = init?.method ?? "GET";
+  const started = performance.now();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: clientHeaders(init?.headers),
+    });
+  } catch (error) {
+    recordCall(method, path, null, performance.now() - started, "network_unavailable");
+    throw error;
   }
+  if (!res.ok) {
+    const error = await apiErrorFrom(res);
+    recordCall(method, path, res.status, performance.now() - started, error.code);
+    throw error;
+  }
+  recordCall(method, path, res.status, performance.now() - started, null);
   if (res.status === 204) {
     return undefined as T;
   }
@@ -189,6 +201,8 @@ export interface AuthUser {
    * everyone else. Rendered as raw ids; no display labels in Phase 1.
    */
   model_allowlist: string[];
+  /** Report bug: on only for learners listed in REPORT_BUG_EMAILS. */
+  report_bug?: boolean;
   /**
    * Resolved feature flags for this learner (AL-203): every flag in the
    * backend's code registry mapped to its effective value. The backend resolves

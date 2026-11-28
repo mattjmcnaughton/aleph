@@ -5,19 +5,24 @@ import { getPushConfig } from "../lib/api";
 import { sessionQueryOptions } from "../lib/auth";
 import { useFeatureFlag } from "../lib/feature-flags";
 import { AlephLogo } from "./aleph-logo";
+import { ReportBug } from "./report-bug";
 import { useLogout } from "./use-logout";
 
 /** Top chrome for the signed-in shell: the brand lockup and the account menu. */
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-10 box-border h-[var(--app-header-h)] border-b border-divider bg-night/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="mx-auto flex h-full w-full max-w-[560px] items-center justify-between gap-3 px-5 lg:max-w-none lg:px-6">
-        <Link to="/" aria-label="Aleph home" className="inline-flex shrink-0 rounded-md">
-          <AlephLogo />
-        </Link>
-        <AccountMenu />
-      </div>
-    </header>
+    <>
+      <header className="sticky top-0 z-10 box-border h-[var(--app-header-h)] border-b border-divider bg-night/90 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex h-full w-full max-w-[560px] items-center justify-between gap-3 px-5 lg:max-w-none lg:px-6">
+          <Link to="/" aria-label="Aleph home" className="inline-flex shrink-0 rounded-md">
+            <AlephLogo />
+          </Link>
+          <AccountMenu />
+        </div>
+      </header>
+      {/* Outside the header: its backdrop blur would trap the bubble's `fixed`. */}
+      <ReportBug />
+    </>
   );
 }
 
@@ -134,6 +139,16 @@ function AccountMenu() {
               className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
             >
               AI key
+            </Link>
+          ) : null}
+          {user?.report_bug ? (
+            <Link
+              to="/settings/bug-reports"
+              onClick={close}
+              data-testid="account-menu-bug-reports"
+              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+            >
+              Report bug
             </Link>
           ) : null}
           {config.data ? (

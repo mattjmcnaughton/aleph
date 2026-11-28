@@ -751,3 +751,121 @@ export const LearningSummaryFailed: Story = {
     });
   },
 };
+
+// --- Report bug (mirrored from accanto's TDD 21) -------------------------------
+
+const reporterSession: AuthSession = {
+  authenticated: true,
+  provider: "keycloak",
+  user: { ...(worldSession.user as AuthUser), report_bug: true },
+};
+
+const exampleReports = [
+  {
+    id: "00000000-0000-4000-8000-0000000000b1",
+    kind: "bug",
+    note: "The Quick check skipped straight to the next lesson after a wrong answer",
+    context: {
+      screen: "/lessons/:value",
+      build: "24f7b73",
+      viewport: { width: 390, height: 844, pixel_ratio: 3 },
+      theme: "dark",
+      user_agent: "Mozilla/5.0 (iPhone)",
+      api: [
+        {
+          method: "POST",
+          path: "/api/v1/lessons/:value/attempts",
+          status: 409,
+          ms: 61,
+          code: "stale_attempt",
+        },
+      ],
+      errors: [],
+    },
+    status: "open",
+    created_at: "2026-11-27T10:00:00Z",
+    resolved_at: null,
+  },
+  {
+    id: "00000000-0000-4000-8000-0000000000b2",
+    kind: "idea",
+    note: "Let me pin a path to the top of Home",
+    context: {
+      screen: "/",
+      build: "24f7b73",
+      viewport: { width: 1280, height: 800, pixel_ratio: 2 },
+      theme: "dark",
+      user_agent: "Mozilla/5.0 (Macintosh)",
+      api: [],
+      errors: [],
+    },
+    status: "open",
+    created_at: "2026-11-26T10:00:00Z",
+    resolved_at: null,
+  },
+  {
+    id: "00000000-0000-4000-8000-0000000000b3",
+    kind: "fix",
+    note: "Typo in the Teaching style hint",
+    context: {
+      screen: "/paths/:value",
+      build: "1a2b3c4",
+      viewport: { width: 390, height: 844, pixel_ratio: 3 },
+      theme: "dark",
+      user_agent: "Mozilla/5.0 (iPhone)",
+      api: [],
+      errors: [],
+    },
+    status: "done",
+    created_at: "2026-11-20T10:00:00Z",
+    resolved_at: "2026-11-21T10:00:00Z",
+  },
+];
+
+const reportBugHandlers = [
+  sessionHandler(reporterSession),
+  http.get(`${API_V1_BASE}/bug-reports`, () => HttpResponse.json(exampleReports)),
+  http.post(`${API_V1_BASE}/bug-reports`, async ({ request }) =>
+    HttpResponse.json(
+      { ...exampleReports[0], ...((await request.json()) as object) },
+      { status: 201 },
+    ),
+  ),
+];
+
+export const ReportBug: Story = {
+  name: "Report bug — the bubble",
+  args: { url: "/" },
+  beforeEach: ({ msw }) => {
+    msw.use(...reportBugHandlers);
+  },
+};
+
+export const ReportBugOpen: Story = {
+  name: "Report bug — the form open",
+  args: { url: "/" },
+  beforeEach: ({ msw }) => {
+    msw.use(...reportBugHandlers);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Report bug" }));
+    await expect(await canvas.findByRole("form", { name: "Report bug" })).toBeVisible();
+  },
+};
+
+export const ReportBugOnLesson: Story = {
+  name: "Report bug — above the tutor bar on a lesson",
+  args: { url: `/lessons/${IDS.rustCurrentLesson}` },
+  beforeEach: ({ msw }) => {
+    msw.use(...reportBugHandlers);
+  },
+};
+
+export const BugReports: Story = {
+  name: "Settings — Report bug",
+  args: { url: "/settings/bug-reports" },
+  beforeEach: ({ msw }) => {
+    msw.use(...reportBugHandlers);
+  },
+};

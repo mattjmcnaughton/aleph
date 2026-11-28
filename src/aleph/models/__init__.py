@@ -15,6 +15,7 @@ from aleph.models.beat import Beat
 from aleph.models.beat_research_run import BeatResearchRun
 from aleph.models.beat_scan_progress import BeatScanProgress
 from aleph.models.brief import Brief, BriefSource
+from aleph.models.bug_report import BugReport
 from aleph.models.conversation import Conversation
 from aleph.models.device import Device
 from aleph.models.enums import (
@@ -60,6 +61,7 @@ __all__ = [
     "Brief",
     "BriefKind",
     "BriefSource",
+    "BugReport",
     "Conversation",
     "ConversationKind",
     "Device",

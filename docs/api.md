@@ -1056,6 +1056,31 @@ management key), `model_key_provisioned` (409, a provided key can't be changed
 here), `model_key_unreadable` (409), `model_key_unavailable` (502, OpenRouter
 unreachable) and `model_keys_unconfigured` (503, no `MODEL_KEY_ENCRYPTION_KEY`).
 
+## Report bug (`/api/v1/bug-reports`)
+
+A **Bug report** is a note a learner files about Aleph itself (mirrored from
+accanto's TDD 21). Only learners whose verified email is in
+`REPORT_BUG_EMAILS` have it; `GET /api/v1/auth/session` returns
+`user.report_bug`, and every route below answers `404` to anyone else.
+**Browser session only**: any `Authorization` header is
+`403 browser_session_required`. Writes check the origin. A learner sees and
+changes only their own reports.
+
+| Route | Does |
+| --- | --- |
+| `GET /api/v1/bug-reports` | The learner's latest 200 reports, newest first. |
+| `POST /api/v1/bug-reports` | Body `{kind, note, context}`; `kind` is `bug` (default), `idea` or `fix`; `note` is 1–2000 characters. `201` with the report. A retried `POST` files a second report. |
+| `PATCH /api/v1/bug-reports/{id}` | Body `{status}`: `open`, `done` or `wont_do`. Sets `resolved_at` when closed and clears it when reopened. |
+
+A report is `{id, kind, note, context, status, created_at, resolved_at}`.
+`context` is an allowlist and any other field is a `422`: `screen` (the route as
+a template, such as `/lessons/:id`), `build` (a commit SHA or `dev`),
+`viewport {width, height, pixel_ratio}`, `theme`, `user_agent`, `api` (up to 20
+recent calls as `{method, path, status, ms, code}` with every identifier or
+value in `path` replaced by `:id` or `:value`) and `errors` (up to 10 client
+error class names). It never carries page text, Read passages or error
+messages. The note stays in the database and is not logged.
+
 ## Content MCP server (`/mcp`)
 
 `POST /mcp` is a stateless Model Context Protocol server, and its tools forward

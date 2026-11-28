@@ -19,6 +19,7 @@ from aleph.routers.v1 import access_requests as v1_access_requests
 from aleph.routers.v1 import account as v1_account
 from aleph.routers.v1 import api_keys as v1_api_keys
 from aleph.routers.v1 import beats as v1_beats
+from aleph.routers.v1 import bug_reports as v1_bug_reports
 from aleph.routers.v1 import feature_flags as v1_feature_flags
 from aleph.routers.v1 import lessons as v1_lessons
 from aleph.routers.v1 import model_keys as v1_model_keys
@@ -125,6 +126,8 @@ def create_app() -> FastAPI:
     app.include_router(v1_api_keys.router)
     # Behind the ``model_keys`` flag (docs/model-keys.md).
     app.include_router(v1_model_keys.router)
+    # Report bug: 404 unless the learner is listed in ``REPORT_BUG_EMAILS``.
+    app.include_router(v1_bug_reports.router)
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)

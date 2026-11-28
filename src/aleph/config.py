@@ -362,6 +362,21 @@ class Settings(BaseSettings):
             if email.strip()
         )
 
+    # Report bug (mirrored from accanto's TDD 21): comma-separated emails of
+    # the learners who see the Report bug bubble and may file reports. Matched
+    # exactly and case-insensitively against the verified sign-in email, at
+    # request time. Opt in only: empty means nobody.
+    report_bug_emails: str = ""
+
+    @property
+    def report_bug_email_set(self) -> frozenset[str]:
+        """Parsed ``report_bug_emails``: lowercased, stripped, empties dropped."""
+        return frozenset(
+            email.strip().lower()
+            for email in self.report_bug_emails.split(",")
+            if email.strip()
+        )
+
     # Public profiles TDD §4 (SR 5): extra origins ``require_same_origin``
     # accepts besides ``PUBLIC_BASE_URL`` and the request's own origin. Only
     # needed where the SPA is served from a different origin than the API.

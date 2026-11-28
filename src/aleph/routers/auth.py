@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: TC002 - FastAPI resolves annotatio
 
 from aleph import events
 from aleph.auth import fetch_identity, oauth
-from aleph.authz import is_admin
+from aleph.authz import can_report_bug, is_admin
 from aleph.config import settings
 from aleph.db import get_session
 from aleph.dependencies import get_optional_current_user
@@ -179,6 +179,7 @@ async def get_auth_session(
             email=user.email,
             is_admin=admin,
             model_allowlist=list(settings.allowlist_ids) if admin else [],
+            report_bug=can_report_bug(user, settings),
             feature_flags=await FeatureFlagService(session).resolve_for_user(user),
         ),
     )
