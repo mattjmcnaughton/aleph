@@ -1,3 +1,10 @@
+# [1.63.0](https://github.com/mattjmcnaughton/aleph/compare/v1.62.0...v1.63.0) (2026-11-28)
+
+
+### Features
+
+* **web:** landing page for signed-out visitors at / ([886e299](https://github.com/mattjmcnaughton/aleph/commit/886e2997fe0f65cb3ffc760633f3546fdff2a08f))
+
 # [1.62.0](https://github.com/mattjmcnaughton/aleph/compare/v1.61.0...v1.62.0) (2026-11-28)
 
 
