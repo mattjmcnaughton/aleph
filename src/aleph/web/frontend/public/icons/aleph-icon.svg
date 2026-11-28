@@ -1,0 +1,10 @@
+<!-- The aleph mark ("Point"), Home Screen cut: the source of every PNG in this
+     directory (scripts/render_icons.mjs). Circles tangent at one point converge
+     on a solid teal point. Full-bleed night, so every PNG is opaque; the mark
+     stays within 160 px of the centre, inside the maskable 80% safe circle. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#11161b"/>
+  <circle cx="256" cy="250" r="136" fill="none" stroke="#56b3ab" stroke-width="28" stroke-opacity=".3"/>
+  <circle cx="256" cy="296" r="90" fill="none" stroke="#56b3ab" stroke-width="28" stroke-opacity=".6"/>
+  <circle cx="256" cy="338" r="62" fill="#56b3ab"/>
+</svg>

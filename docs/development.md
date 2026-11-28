@@ -310,23 +310,23 @@ first commit, at scope `/`, without fetch interception or caching. The productio
 mount serves it with `Cache-Control: no-cache`, and the manifest with
 `application/manifest+json`; `just compose-smoke` checks these and missing files.
 
-Regenerate committed icons from the repo root with the lockfile dependencies and
-Chrome for Testing **155.0.8059.79** (set `PW_CHROMIUM_PATH` to that executable):
+Regenerate the committed PNGs from the repo root with the lockfile dependencies
+and a Chrome for Testing build (set `PW_CHROMIUM_PATH` to its executable):
 
 ```sh
 node scripts/render_icons.mjs
 ```
 
-`public/icons/aleph.svg` is a font-independent outline of the existing
-`AlephGlyph` א, not a new logo. Its history starts at `dbc7d31`; `309e607`
-added the iris variant, leaving the teal brand unchanged. Chromium's
-`CSS.getPlatformFontsForNode` identifies DejaVu Sans as the original Hebrew
-fallback despite the component's `font-serif` class. The vector freezes that
-glyph and uses Nocturne's night `#161826`, teal `#4fb8c4`, 60% border and 10%
-fill. A night canvas makes every PNG opaque; the mark fits inside the maskable
-safe circle. Two consecutive renders with the same browser produce identical
-SHA-256 hashes. No font, network or image-tool dependency is needed to rerender.
-If the brand/tokens change, update the vector and regenerate all four sizes.
+The mark is "Point": circles converging on one solid point, after Borges'
+Aleph, the point that contains all points. It replaced the DejaVu Sans א, which
+read as a smudge at favicon size. `public/icons/aleph-icon.svg` is the Home
+Screen cut and the source of all four PNGs: full-bleed night `#11161b`, so every
+PNG is opaque, with the mark within 160 px of the centre, inside the maskable
+80% safe circle. `public/icons/aleph.svg` is the favicon cut, a rounded tile
+with the faint outer ring dropped and the mark enlarged for 16 to 32 px.
+`AlephGlyph` draws the same circles in `currentColor`. Two consecutive renders
+with the same browser produce identical SHA-256 hashes. If the mark or tokens
+change, update both vectors and the component, and regenerate all four sizes.
 
 The install card's visit means one loaded document (including route changes).
 Memory limits it to one presentation per visit, even if storage is blocked;
