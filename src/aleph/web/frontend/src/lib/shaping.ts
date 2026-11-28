@@ -97,9 +97,8 @@ export function shapingConversationQueryKey(
 /**
  * THE shaping conversation query — key + fetcher paired in one place (the house
  * rule from `sessionQueryOptions`). Pass `null` when the rail's entry point is
- * not rendered (flag off, or a path that is not `ready`): the query idles on
- * `skipToken`, so the gated surface costs no request at all. That is what makes
- * shipping dark actually dark.
+ * not rendered (a path that is not `ready`): the query idles on `skipToken`,
+ * so the gated surface costs no request at all.
  */
 export function shapingConversationQueryOptions(pathId: string | null) {
   return queryOptions({

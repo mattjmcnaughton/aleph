@@ -103,7 +103,7 @@ if TYPE_CHECKING:
 @pytest.mark.anyio
 @pytest.mark.workflow("W9")
 async def test_full_turn_round_trip_streams_and_persists_the_pair(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Deltas, then ``done`` with both ids, and the pair at ``max+1``/``max+2``."""
     async with _client(app) as client:
@@ -141,7 +141,7 @@ async def test_full_turn_round_trip_streams_and_persists_the_pair(
 
 @pytest.mark.anyio
 async def test_first_turn_creates_the_conversation_lazily(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No conversation row exists until a reply settles (TDD §4/D2)."""
     async with _client(app) as client:
@@ -158,7 +158,7 @@ async def test_first_turn_creates_the_conversation_lazily(
 
 @pytest.mark.anyio
 async def test_suggestion_source_is_recorded_on_the_learner_row(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A suggestion sends as if typed, tagged ``suggestion`` (the §7 entry mix)."""
     async with _client(app) as client:
@@ -182,7 +182,7 @@ async def test_suggestion_source_is_recorded_on_the_learner_row(
 @pytest.mark.anyio
 @pytest.mark.workflow("W14")
 async def test_mid_stream_failure_ends_in_error_and_persists_nothing(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-tutor-failure]`` raises after deltas are already on the wire."""
     async with _client(app) as client:
@@ -212,7 +212,7 @@ async def test_mid_stream_failure_ends_in_error_and_persists_nothing(
 @pytest.mark.anyio
 @pytest.mark.workflow("W14")
 async def test_failed_reply_then_retry_succeeds(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Fail → retry → success with a transient injected stub (D10).
 
@@ -240,7 +240,7 @@ async def test_failed_reply_then_retry_succeeds(
 
 @pytest.mark.anyio
 async def test_retry_budget_exhaustion_is_a_failed_reply(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A model that never poses a valid check burns the budget, not the stream."""
     async with _client(app) as client:
@@ -259,7 +259,7 @@ async def test_retry_budget_exhaustion_is_a_failed_reply(
 
 @pytest.mark.anyio
 async def test_a_settle_conflict_is_an_internal_error_and_persists_nothing(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The one path that reports ``internal_error`` (§5.6), driven end to end.
 
@@ -289,7 +289,7 @@ async def test_a_settle_conflict_is_an_internal_error_and_persists_nothing(
 
 @pytest.mark.anyio
 async def test_timeout_ends_in_error_after_heartbeats(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A hung provider ends in ``error``, never a dead stream — with pings first.
 
@@ -322,7 +322,7 @@ async def test_timeout_ends_in_error_after_heartbeats(
 
 @pytest.mark.anyio
 async def test_concurrent_send_on_one_conversation_is_409_pre_stream(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One reply in flight per conversation; the second is a JSON ``409``."""
     release = asyncio.Event()
@@ -359,7 +359,7 @@ async def test_concurrent_send_on_one_conversation_is_409_pre_stream(
 
 @pytest.mark.anyio
 async def test_a_conversation_is_free_again_after_a_reply_settles(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The reservation is released whether the reply succeeded or failed."""
     async with _client(app) as client:
@@ -383,7 +383,6 @@ async def test_a_conversation_is_free_again_after_a_reply_settles(
 async def test_distinct_conversations_proceed_under_the_semaphore(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    tutor_flag_enabled: None,
 ) -> None:
     """Two lessons on one path, one permit: both queue rather than conflict.
 
@@ -618,7 +617,7 @@ async def test_the_request_session_is_closed_before_the_stream_opens(
 @pytest.mark.anyio
 @pytest.mark.workflow("W12")
 async def test_posed_tutor_check_rides_the_wire_and_the_persisted_row(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-tutor-check]`` → one validated payload, on the event and the row.
 

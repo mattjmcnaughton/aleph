@@ -1,26 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
+import type { PathUnit } from "../lib/api";
 import type { FlowRecord } from "../lib/flow";
 import { readFlow, writeFlow } from "../lib/flow";
-import { learnerUser } from "../mocks/handlers";
 import { seedPath } from "../mocks/paths";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // `/flow/done`, the receipt (flow TDD §5.5, mock screen 04) — driven end to
 // end. Nothing here writes anything new (D6): every stat is read straight off
 // a seeded record and the paths list.
-
-function useFlowSession(extra: Record<string, boolean> = {}): void {
-  const session: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { flow: true, ...extra } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 const PATH_A = "receipt-path-a";
 const PATH_B = "receipt-path-b";
@@ -71,7 +59,6 @@ async function gotoReceipt(): Promise<void> {
 
 describe("Flow receipt — /flow/done", () => {
   it("the three stats and the ledger read straight off the record and the paths list", async () => {
-    useFlowSession();
     seedLandedPaths();
     seedReceiptRecord();
     await gotoReceipt();
@@ -95,7 +82,6 @@ describe("Flow receipt — /flow/done", () => {
   });
 
   it("hides the Quick checks stat entirely when no completion carried an outcome", async () => {
-    useFlowSession();
     seedLandedPaths();
     seedReceiptRecord({
       completed: [{ lessonId: "a-l1", pathId: PATH_A, title: "Lesson 1", outcome: null }],
@@ -110,7 +96,6 @@ describe("Flow receipt — /flow/done", () => {
   });
 
   it("names the ending: complete, ended, or dry", async () => {
-    useFlowSession();
     seedLandedPaths();
 
     seedReceiptRecord({ endedReason: "ended" });
@@ -136,7 +121,6 @@ describe("Flow receipt — /flow/done", () => {
     }
 
     it("a flow that reached its length lands with the strip lighting and the tiles counting up", async () => {
-      useFlowSession();
       seedLandedPaths();
       seedReceiptRecord({ endedReason: "length" });
       await gotoReceipt();
@@ -164,7 +148,6 @@ describe("Flow receipt — /flow/done", () => {
     });
 
     it("earned, not congratulated: an ended or dry flow gets the receipt standing still", async () => {
-      useFlowSession();
       seedLandedPaths();
       seedReceiptRecord({ endedReason: "ended" });
       await gotoReceipt();
@@ -178,7 +161,6 @@ describe("Flow receipt — /flow/done", () => {
 
     it("[a11y] prefers-reduced-motion: the tiles read their final numbers on the first frame", async () => {
       reduceMotion();
-      useFlowSession();
       seedLandedPaths();
       seedReceiptRecord({ endedReason: "length" });
       await gotoReceipt();
@@ -192,7 +174,6 @@ describe("Flow receipt — /flow/done", () => {
     });
 
     it("once: the same flow's receipt stands still on a revisit", async () => {
-      useFlowSession();
       seedLandedPaths();
       seedReceiptRecord({ endedReason: "length" });
       window.history.pushState({}, "", "/flow/done");
@@ -209,7 +190,6 @@ describe("Flow receipt — /flow/done", () => {
   });
 
   it("'Go again' prefills the setup sheet with this flow's own scope", async () => {
-    useFlowSession();
     seedLandedPaths();
     seedReceiptRecord({ order: "serial" });
     await gotoReceipt();
@@ -224,7 +204,6 @@ describe("Flow receipt — /flow/done", () => {
   });
 
   it("Home clears the record", async () => {
-    useFlowSession();
     seedLandedPaths();
     seedReceiptRecord();
     await gotoReceipt();
@@ -236,18 +215,9 @@ describe("Flow receipt — /flow/done", () => {
   });
 
   it("redirects home when there is no record to show", async () => {
-    useFlowSession();
     window.history.pushState({}, "", "/flow/done");
     render(<App />);
 
     await screen.findByTestId("paths-switcher");
-  });
-
-  it("renders the unavailable dead-end when the flag is off", async () => {
-    seedReceiptRecord();
-    window.history.pushState({}, "", "/flow/done");
-    render(<App />);
-
-    await screen.findByTestId("flow-done-unavailable");
   });
 });

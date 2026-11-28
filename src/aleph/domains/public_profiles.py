@@ -97,18 +97,13 @@ def is_handle(value: str) -> bool:
 
 @dataclass(frozen=True)
 class SourceItem:
-    """What credit needs to know about a Copy's source path or Beat.
-
-    ``profiles_enabled`` is the ``public_profiles`` flag resolved for the
-    source's owner (D9).
-    """
+    """What credit needs to know about a Copy's source path or Beat."""
 
     item_id: uuid.UUID
     shared: bool
     owner_display_name: str
     owner_handle: str | None
     owner_profile_public: bool
-    profiles_enabled: bool
 
 
 @dataclass(frozen=True)
@@ -124,14 +119,13 @@ def credit_for(source: SourceItem | None) -> Credit | None:
     """The source's credit while it is public, else ``None`` (D7).
 
     Public means: it still exists, it is Shared, and its owner's profile is
-    on, has a Handle, and the flag is on for them.
+    on and has a Handle.
     """
     if (
         source is None
         or not source.shared
         or not source.owner_profile_public
         or source.owner_handle is None
-        or not source.profiles_enabled
     ):
         return None
     return Credit(

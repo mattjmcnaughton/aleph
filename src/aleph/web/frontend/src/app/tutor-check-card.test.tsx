@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
+import { API_V1_BASE } from "../lib/api";
 import type { TutorCheck } from "../lib/tutor-stream";
-import { learnerUser } from "../mocks/handlers";
 import { seedLesson } from "../mocks/lessons";
 import { seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -37,13 +36,6 @@ const PATH_ID = "p1000000-0000-4000-8000-000000000001";
 const LESSON_ID = "les-tutor";
 const CHECK_MESSAGE_ID = "msg-with-check";
 
-/** A plain learner with the dark flag flipped on for them (a per-user override). */
-const flagOnSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { tutor: true } },
-};
-
 const CHECK: TutorCheck = {
   stem: "What does K extends keyof T guarantee?",
   options: [
@@ -55,10 +47,6 @@ const CHECK: TutorCheck = {
   explanation: "That is what lets the return type be **T[K]** rather than unknown.",
   answered_index: null,
 };
-
-function useSession(session: AuthSession) {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 /** A ready lesson with a thread whose tutor message posed `check`. */
 function seedThreadWithCheck(check: TutorCheck) {
@@ -96,7 +84,6 @@ function followUps(): HTMLElement[] {
 
 describe("Tutor check card — the posed question", () => {
   it("[AL-231] renders stem and options, and says plainly it doesn't count toward the lesson", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -117,7 +104,6 @@ describe("Tutor check card — the posed question", () => {
   it("[AL-231] withholds the answer and the explanation until the learner picks", async () => {
     // The payload carries `correct_index` + `explanation` on delivery (TDD §6) —
     // that is what makes the reveal local. It must not make the card a spoiler.
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -134,7 +120,6 @@ describe("Tutor check card — the posed question", () => {
 
 describe("Tutor check card — the reveal", () => {
   it("[AL-231] selecting an option reveals correct/incorrect and the explanation locally", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -155,7 +140,6 @@ describe("Tutor check card — the reveal", () => {
   });
 
   it("[AL-231] a wrong pick shows the learner's choice and the keyed answer together", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -172,7 +156,6 @@ describe("Tutor check card — the reveal", () => {
   });
 
   it("[AL-231] persists the answer fire-after, as {selected_index} against the message id", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -191,7 +174,6 @@ describe("Tutor check card — the reveal", () => {
   });
 
   it("[AL-231] reveals while the persist is still in flight — the POST is never awaited", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -225,7 +207,6 @@ describe("Tutor check card — the reveal", () => {
     // depend on the network. A failed persist is silent — there is no learner
     // action that would fix it, and un-revealing would take back an answer they
     // have already read.
-    useSession(flagOnSession);
     configureTutor({
       answerError: { status: 500, code: "internal_error", message: "Something went wrong." },
     });
@@ -252,7 +233,6 @@ describe("Tutor check card — the reveal", () => {
   });
 
   it("[AL-231] locks the answered card — a second tap neither re-reveals nor re-posts", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await openRail();
@@ -270,7 +250,6 @@ describe("Tutor check card — the reveal", () => {
 
 describe("Tutor check card — a revisited thread", () => {
   it("[AL-231] renders the revealed state from `answered_index`, posting nothing", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck({ ...CHECK, answered_index: 2 });
     await gotoLesson();
     await openRail();
@@ -287,7 +266,6 @@ describe("Tutor check card — a revisited thread", () => {
 
 describe("Tutor check card — follow-ups", () => {
   it("[AL-231] offers 'Another one' and 'Why is that right?' once revealed, through the composer path", async () => {
-    useSession(flagOnSession);
     configureTutor({ replyDeltas: ["Here's another."] });
     seedThreadWithCheck(CHECK);
     await gotoLesson();
@@ -316,7 +294,6 @@ describe("Tutor check card — follow-ups", () => {
   });
 
   it("[AL-231] 'Why is that right?' sends its own prefilled question", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck({ ...CHECK, answered_index: 1 });
     await gotoLesson();
     await openRail();
@@ -335,7 +312,6 @@ describe("Tutor check card — a streamed check", () => {
     // Same card, same message id, whether the check came from `GET /conversation`
     // or from the stream's `tutor_check` event — the rail puts both on the
     // cached tutor message (AL-230), and the card only ever reads it from there.
-    useSession(flagOnSession);
     configureTutor({
       replyDeltas: ["One for you — this doesn't count toward the lesson."],
       check: CHECK,
@@ -360,7 +336,6 @@ describe("Tutor check card — a streamed check", () => {
 
 describe("Tutor check card — no Quick check state, anywhere", () => {
   it("[AL-231] answering records no Attempt and refetches no lesson query", async () => {
-    useSession(flagOnSession);
     seedThreadWithCheck(CHECK);
     await gotoLesson();
     await screen.findByTestId("quick-check-stem");

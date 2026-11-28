@@ -15,7 +15,7 @@ import pytest
 from aleph.services import reasoning as reasoning_module
 from aleph.services.stub_model import FORCE_GRADER_FAILURE, STUB_FOLLOW_UP_QUESTION
 
-from .conftest import _disable_flag_globally, _enable_flag_globally, stub_resolver
+from .conftest import stub_resolver
 from .test_lessons_api import (
     OWNER,
     _client,
@@ -48,11 +48,6 @@ def stub_grader(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture
-def explain_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    _enable_flag_globally(monkeypatch, "explain_checks")
-
-
 async def _first_lesson(
     client: AsyncClient, collector: CollectingSpawn, topic: str
 ) -> tuple[str, int]:
@@ -64,7 +59,6 @@ async def _first_lesson(
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("explain_on")
 async def test_partial_reasoning_gets_feedback_and_one_follow_up(
     app: FastAPI,  # noqa: F811
     spawn: CollectingSpawn,  # noqa: F811
@@ -132,7 +126,6 @@ async def test_partial_reasoning_gets_feedback_and_one_follow_up(
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("explain_on")
 async def test_a_sound_argument_for_the_wrong_option_is_not_solid(
     app: FastAPI,  # noqa: F811
     spawn: CollectingSpawn,  # noqa: F811
@@ -154,7 +147,6 @@ async def test_a_sound_argument_for_the_wrong_option_is_not_solid(
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("explain_on")
 async def test_solid_reasoning_asks_no_follow_up(
     app: FastAPI,  # noqa: F811
     spawn: CollectingSpawn,  # noqa: F811
@@ -178,7 +170,6 @@ async def test_solid_reasoning_asks_no_follow_up(
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("explain_on")
 async def test_a_failed_grader_keeps_the_attempt_and_shows_the_key(
     app: FastAPI,  # noqa: F811
     spawn: CollectingSpawn,  # noqa: F811
@@ -200,28 +191,3 @@ async def test_a_failed_grader_keeps_the_attempt_and_shows_the_key(
         assert body["reasoning"]["state"] == "failed"
         assert body["reasoning"]["grade"] is None
         assert len(body["reasoning"]["key_points"]) == 2
-
-
-@pytest.mark.anyio
-async def test_flag_off_asks_for_and_stores_no_reasoning(
-    app: FastAPI,  # noqa: F811
-    spawn: CollectingSpawn,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _disable_flag_globally(monkeypatch, "explain_checks")
-    async with _client(app) as client:
-        await _sign_in(client, monkeypatch, OWNER)
-        lesson_id, correct = await _first_lesson(client, spawn, "Photosynthesis")
-        detail = await _lesson(client, spawn, lesson_id)
-        assert detail["quick_check"]["asks_reasoning"] is False
-        resp = await client.post(
-            f"/api/v1/lessons/{lesson_id}/attempt",
-            json={"selected_index": correct, "reasoning": SOLID},
-        )
-        assert resp.status_code == 200
-        assert resp.json()["reasoning"] is None
-        follow = await client.post(
-            f"/api/v1/lessons/{lesson_id}/reasoning/follow-up",
-            json={"answer": "anything"},
-        )
-        assert follow.status_code == 404

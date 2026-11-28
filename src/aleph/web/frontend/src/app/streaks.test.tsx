@@ -1,11 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession, type ProgressSummary } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
+import type { ProgressSummary } from "../lib/api";
 import { seedPath } from "../mocks/paths";
 import { configureProgress, progressRequestCount, zeroActivity } from "../mocks/progress";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // The streak line + activity strip above "Your paths", and the per-path chip
@@ -24,17 +21,6 @@ import { App } from "./app";
 //     paths list, which is the product, from rendering.
 
 const TODAY = "2026-08-02";
-
-/** A learner with `streaks` on — the default fake session ships it dark. */
-const streaksSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { streaks: true } },
-};
-
-function useStreaksSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(streaksSession)));
-}
 
 function summary(overrides: Partial<ProgressSummary> = {}): ProgressSummary {
   return {
@@ -66,22 +52,7 @@ function itemFor(pathId: string): HTMLElement {
 }
 
 describe("Streaks — the home surface (PRD §3/§4.3, TDD §8)", () => {
-  it("[TDD §8] the flag off: no streak surface, and no request at all", async () => {
-    // The default fake learner (`mocks/handlers.ts`) ships `streaks: false`.
-    seedPath({ id: "p-one", topic: "TypeScript", level: "new_to_it" });
-    await gotoHome();
-
-    await screen.findByTestId("path-list-item");
-    expect(screen.queryByTestId("streak-line")).toBeNull();
-    expect(screen.queryByTestId("activity-strip")).toBeNull();
-    expect(screen.queryByTestId("streak-chip")).toBeNull();
-    // `skipToken`, not a fetch that happened to answer with nothing — the
-    // component-level "no request" property, proved at the route.
-    expect(progressRequestCount()).toBe(0);
-  });
-
   it("[TDD §8] the flag on: the streak line and the strip render above the list", async () => {
-    useStreaksSession();
     seedPath({ id: "p-one", topic: "TypeScript", level: "new_to_it" });
     configureProgress({ summary: summary() });
     await gotoHome();
@@ -94,7 +65,6 @@ describe("Streaks — the home surface (PRD §3/§4.3, TDD §8)", () => {
   });
 
   it("[D5/§8] a chip appears only for a path in `paths`, and only at ≥ 2 days", async () => {
-    useStreaksSession();
     seedPath({ id: "p-streak", topic: "TypeScript", level: "new_to_it" });
     seedPath({ id: "p-fresh", topic: "Rust ownership", level: "new_to_it" });
     seedPath({ id: "p-one-day", topic: "Git internals", level: "new_to_it" });
@@ -124,7 +94,6 @@ describe("Streaks — the home surface (PRD §3/§4.3, TDD §8)", () => {
   });
 
   it("[TDD §5.4] a failed summary query still renders the paths list", async () => {
-    useStreaksSession();
     seedPath({ id: "p-one", topic: "TypeScript", level: "new_to_it" });
     configureProgress({ serverError: true });
     await gotoHome();

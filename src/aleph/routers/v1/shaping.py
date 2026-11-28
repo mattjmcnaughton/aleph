@@ -8,16 +8,6 @@ addressing, and a resource owned by another learner reading as ``404`` — never
 ``403``, its existence is not disclosed. Path ownership is the *same*
 ``OwnedPath`` dependency the paths router defines, reused rather than respelled.
 
-**The flag gate (epic #114, adopted convention 1).** Every route here hangs off a
-router-level ``require_shaping_enabled`` dependency: when the ``shaping`` flag
-(AL-301) resolves **off** for the caller, the whole surface answers ``404`` — for
-that account it does not exist, which is what "ships dark" has to mean from the
-outside. Router-level and not per-route so AL-321's apply/undo routes inherit it
-by construction; a new route cannot forget the gate. ``404`` rather than ``403``
-for the same reason ownership is. It is a **separate** flag from ``tutor``: the
-in-lesson tutor is already launched, and shaping must be killable on its own
-without disturbing it.
-
 **One route streams**: ``POST …/shaping/conversation/messages`` answers
 ``text/event-stream`` and hands the reply back as it is produced (§5.4). The
 split that keeps that honest is admission versus streaming — everything that can
@@ -84,6 +74,7 @@ from aleph.repositories import (
     LessonRepository,
     UnitRepository,
 )
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.routers.v1.paths import (  # noqa: TC001 - FastAPI resolves annotations.
     OwnedPath,
     path_detail_response,
@@ -97,7 +88,6 @@ from aleph.routers.v1.paths import (  # noqa: TC001 - FastAPI resolves annotatio
 # the other hides. W21 freezes ``routers/v1/tutor.py`` this phase, so promoting
 # the latter to a public name is a mechanical follow-up, not a reason to fork it.
 from aleph.routers.v1.tutor import ReservedStream, _not_found
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.generation import generation_orchestrator
 from aleph.services.paths_read import load_path_detail
 from aleph.services.shaping import (
@@ -128,35 +118,17 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def require_shaping_enabled(user: CurrentUser, session: Session) -> None:
-    """Hide the entire shaping surface unless the ``shaping`` flag resolves on.
-
-    Mounted as a **router-level** dependency (see the module docstring), so it
-    covers every current and future shaping route. Resolution order lives in
-    ``services/feature_flags`` — per-user override > ``FEATURE_FLAG_DEFAULTS`` >
-    admin default > code default — which is what lets admins dogfood shaping in
-    production while it is off for everyone else, and what makes AL-370's launch
-    one environment variable.
-
-    ``get_current_user`` is a dependency of this one, so an anonymous request is
-    ``401`` before the flag is ever consulted: "sign in" is the honest answer
-    there, and a signed-out prober learns nothing about the flag either way.
-    """
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.SHAPING, False):
-        raise _not_found()
-
-
 router = APIRouter(
     prefix="/api/v1",
     tags=["shaping"],
-    dependencies=[Depends(require_shaping_enabled)],
+    dependencies=[Depends(get_current_user)],
 )
 
 
 @router.post(
     "/paths/{path_id}/shaping/conversation/messages",
     response_class=StreamingResponse,
+    dependencies=[ModelKeyRequired],
 )
 async def send_shaping_message(
     path: OwnedPath,

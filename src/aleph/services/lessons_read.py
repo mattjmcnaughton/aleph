@@ -133,7 +133,7 @@ async def load_lesson_detail(
     *,
     lesson: Lesson,
     user_id: uuid.UUID,
-    reasoning_enabled: bool = False,
+    can_grade: bool,
 ) -> LessonDetailView | None:
     """Poll + assemble the detail view for an already-owned lesson, or ``None``.
 
@@ -183,7 +183,7 @@ async def load_lesson_detail(
             quick_check_view = QuickCheckView(
                 stem=quick_check.stem,
                 options=list(quick_check.options),
-                asks_reasoning=asks_reasoning(quick_check, enabled=reasoning_enabled),
+                asks_reasoning=asks_reasoning(quick_check, can_grade=can_grade),
             )
             attempt = await AttemptRepository(session).get(
                 quick_check_id=quick_check.id, user_id=user_id

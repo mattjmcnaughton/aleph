@@ -1,8 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
+import type { PathUnit } from "../lib/api";
 import {
   COMPLETE_PATH_UNITS,
   FRESH_PATH_UNITS,
@@ -11,7 +9,6 @@ import {
   pathRenameRequestCount,
   seedPath,
 } from "../mocks/paths";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // Path view (§5.4, TDD §8): the units/lessons rail renders every state from a
@@ -399,17 +396,7 @@ describe("Path view — /paths/$pathId", () => {
 });
 
 describe("Path view — the Flow link (flow TDD §2/§6)", () => {
-  function useFlowSession(): void {
-    const session: AuthSession = {
-      authenticated: true,
-      provider: "keycloak",
-      user: { ...learnerUser, feature_flags: { flow: true } },
-    };
-    server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-  }
-
-  it("preselects this path via ?path= when the flag is on and a lesson is available", async () => {
-    useFlowSession();
+  it("preselects this path via ?path= when a lesson is available", async () => {
     seedPath({ id: "p-flow", topic: "TypeScript", level: "new_to_it", units: FRESH_PATH_UNITS });
     await gotoPath("p-flow");
 
@@ -417,21 +404,7 @@ describe("Path view — the Flow link (flow TDD §2/§6)", () => {
     expect(link.getAttribute("href")).toBe("/flow/new?path=p-flow");
   });
 
-  it("is absent when the flag is off", async () => {
-    seedPath({
-      id: "p-flow-off",
-      topic: "TypeScript",
-      level: "new_to_it",
-      units: FRESH_PATH_UNITS,
-    });
-    await gotoPath("p-flow-off");
-
-    await screen.findByTestId("path-progress");
-    expect(screen.queryByTestId("flow-path-link")).toBeNull();
-  });
-
   it("is absent on a finished path — nothing left to flow", async () => {
-    useFlowSession();
     seedPath({
       id: "p-flow-done",
       topic: "TypeScript",

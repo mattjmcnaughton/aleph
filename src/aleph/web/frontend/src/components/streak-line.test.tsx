@@ -5,8 +5,8 @@ import { StreakLine } from "./streak-line";
 
 // The one line above "Your paths" (PRD §3, Streaks TDD §8). A plain
 // presentational component — no query, no flag — so these are driven directly
-// with the shapes `routes/index.tsx` can hand it: `undefined` (loading, flag
-// off, or a failed GET, TDD §5.4's last row) and every `ProgressSummary` shape
+// with the shapes `routes/index.tsx` can hand it: `undefined` (loading or a
+// failed GET, TDD §5.4's last row) and every `ProgressSummary` shape
 // the copy branches on.
 
 function summary(overrides: Partial<ProgressSummary> = {}): ProgressSummary {

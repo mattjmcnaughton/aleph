@@ -305,7 +305,6 @@ async def test_outline_refused_and_failed_outcomes(
 async def test_beat_deployed_and_brief_read_emit_every_declared_field(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
     capfire,
 ) -> None:
     configure_logging()
@@ -398,7 +397,6 @@ async def test_beat_deployed_and_brief_read_emit_every_declared_field(
 async def test_read_ping_age_days_uses_the_learners_local_day_not_utc(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
     capfire,
 ) -> None:
     """FIX 9 (code-review, AL-540): `age_days` is computed against the
@@ -463,7 +461,6 @@ async def test_read_ping_age_days_uses_the_learners_local_day_not_utc(
 async def test_a_repeat_read_ping_does_not_re_emit_brief_read(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    analyst_flag_enabled: None,
     capfire,
 ) -> None:
     """First-write-wins (D11): a repeat ping for a marker already stamped is

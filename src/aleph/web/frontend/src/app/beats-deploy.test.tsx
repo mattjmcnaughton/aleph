@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
+import { API_V1_BASE } from "../lib/api";
 import {
   FAILED_BEAT_TOPIC_SENTINEL,
   REFUSED_BEAT_TOPIC_SENTINEL,
@@ -9,7 +9,6 @@ import {
   configureBeats,
   createBeatBodies,
 } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { App } from "./app";
 
@@ -19,18 +18,7 @@ import { App } from "./app";
 // TanStack Query, and MSW, the same seam `onboarding.test.tsx` uses for
 // `/new`.
 
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
-
 async function gotoDeployAnalyst() {
-  useAnalystSession();
   window.history.pushState({}, "", "/beats/new");
   render(<App />);
   return (await screen.findByRole("textbox", { name: /topic/i })) as HTMLInputElement;
@@ -45,21 +33,6 @@ function submit() {
 }
 
 describe("Deploy an analyst — /beats/new", () => {
-  it("[FIX 3, flag off] renders a dead end, not the enabled form — no request", async () => {
-    // Default fake session ships `analyst: false` (no `useAnalystSession()`
-    // override) — the D10 dead end. Before this fix the whole
-    // form rendered anyway, submit button included, and tapping "Deploy
-    // analyst" silently did nothing (`onSubmit`'s own `!analystEnabled`
-    // early return).
-    window.history.pushState({}, "", "/beats/new");
-    render(<App />);
-
-    await screen.findByTestId("beats-new-unavailable");
-    expect(screen.queryByRole("textbox", { name: /topic/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /deploy analyst/i })).toBeNull();
-    expect(createBeatBodies()).toEqual([]);
-  });
-
   it("[AL-530] shows the deploy form: topic, level, Reports on, guidance", async () => {
     await gotoDeployAnalyst();
 

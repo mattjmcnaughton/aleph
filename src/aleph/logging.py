@@ -23,7 +23,6 @@ _SENSITIVE_FIELDS = frozenset(
         "logfire_token",
         "model_key_encryption_key",
         "oidc_client_secret",
-        "openrouter_api_key",
         "openrouter_management_key",
         "password",
         "passwd",
@@ -50,7 +49,6 @@ _CONFIGURED_SECRET_FIELDS = (
     "logfire_token",
     "model_key_encryption_key",
     "oidc_client_secret",
-    "openrouter_api_key",
     "openrouter_management_key",
     "session_secret_key",
 )

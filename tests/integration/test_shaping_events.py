@@ -171,7 +171,7 @@ async def _change_id(path_id: uuid.UUID) -> uuid.UUID:
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_a_settled_shaping_turn_emits_the_whole_lifecycle(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """Sent → conversation started → reply completed, all stamped path-level.
 
@@ -210,7 +210,7 @@ async def test_a_settled_shaping_turn_emits_the_whole_lifecycle(
 
 @pytest.mark.anyio
 async def test_shaping_conversation_started_fires_once_per_path(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """Two turns, one thread: the lazy upsert's ``created`` flag is the gate."""
     async with _client(app) as client:
@@ -227,7 +227,7 @@ async def test_shaping_conversation_started_fires_once_per_path(
 
 @pytest.mark.anyio
 async def test_the_entry_mix_datum_rides_the_sent_event(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The rail's four §5.3 suggestions are ``suggestion``, not ``typed``."""
     async with _client(app) as client:
@@ -241,7 +241,7 @@ async def test_the_entry_mix_datum_rides_the_sent_event(
 
 @pytest.mark.anyio
 async def test_a_send_refused_before_admission_never_became_a_turn(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """A non-``ready`` path is a pre-stream ``409``: nothing was ever asked."""
     async with _client(app) as client:
@@ -257,7 +257,7 @@ async def test_a_send_refused_before_admission_never_became_a_turn(
 
 @pytest.mark.anyio
 async def test_a_mid_stream_failure_still_completes_with_its_latency(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The turn was asked (D2 persists nothing) and the reply resolved ``failure``.
 
@@ -285,7 +285,7 @@ async def test_a_mid_stream_failure_still_completes_with_its_latency(
 @pytest.mark.anyio
 @pytest.mark.workflow("W20")
 async def test_a_declined_edit_resolves_as_a_success_with_no_proposal(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """W20 tags nothing: a decline is an ordinary, persisted, successful turn.
 
@@ -317,7 +317,7 @@ async def test_a_declined_edit_resolves_as_a_success_with_no_proposal(
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_an_addition_proposal_is_shown_with_its_counts(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``n_add_lessons`` counts lessons, and the reply is flagged as carrying one."""
     async with _client(app) as client:
@@ -345,7 +345,7 @@ async def test_an_addition_proposal_is_shown_with_its_counts(
 @pytest.mark.anyio
 @pytest.mark.workflow("W18")
 async def test_a_revision_proposal_is_tagged_w18(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """TDD §9's "W18 revision fields", on the surface that produces them."""
     async with _client(app) as client:
@@ -367,7 +367,7 @@ async def test_a_revision_proposal_is_tagged_w18(
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_applying_an_addition_emits_the_change_with_the_ids_it_created(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``lesson_ids`` is the yield metric's join key — the rows apply really wrote.
 
@@ -412,7 +412,7 @@ async def test_applying_an_addition_emits_the_change_with_the_ids_it_created(
 @pytest.mark.anyio
 @pytest.mark.workflow("W18")
 async def test_applying_a_revision_emits_its_target_id_and_w18(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """A Revision creates no row, so its ``lesson_ids`` is the lesson it re-teaches."""
     async with _client(app) as client:
@@ -436,7 +436,7 @@ async def test_applying_a_revision_emits_its_target_id_and_w18(
 
 @pytest.mark.anyio
 async def test_an_addition_bringing_a_new_unit_says_so(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``new_unit`` is the "a new topic, not more of the same" signal."""
     async with _client(app) as client:
@@ -460,7 +460,7 @@ async def test_an_addition_bringing_a_new_unit_says_so(
 
 @pytest.mark.anyio
 async def test_a_refused_apply_emits_nothing(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """A ``409`` changed nothing, so it must not appear in the applied count.
 
@@ -484,7 +484,7 @@ async def test_a_refused_apply_emits_nothing(
 @pytest.mark.anyio
 @pytest.mark.workflow("W19")
 async def test_undoing_a_change_emits_its_regret_latency(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """``minutes_since_apply`` is fractional, so an immediate undo is not zero-ed.
 
@@ -518,7 +518,7 @@ async def test_undoing_a_change_emits_its_regret_latency(
 
 @pytest.mark.anyio
 async def test_a_refused_undo_emits_nothing(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """Undoing twice is a ``409``; the undo rate counts state changes only."""
     async with _client(app) as client:
@@ -540,7 +540,7 @@ async def test_a_refused_undo_emits_nothing(
 @pytest.mark.anyio
 @pytest.mark.workflow("W21")
 async def test_the_shaping_events_never_reach_the_in_lesson_thread(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """A shaping turn emits shaping events and **no** tutor events (W21).
 
@@ -564,7 +564,7 @@ async def test_the_shaping_events_never_reach_the_in_lesson_thread(
 
 @pytest.mark.anyio
 async def test_the_change_id_on_the_event_is_the_row_that_landed(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None, capfire
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capfire
 ) -> None:
     """The event's ``change_id`` addresses a real ``path_changes`` row.
 

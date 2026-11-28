@@ -32,15 +32,14 @@
 //
 // What is genuinely new here is small and worth naming: a streamed **Proposal**
 // is captured on the settling turn (invariant 2); the composer is empty until a
-// `ready` path and the `shaping` flag both say the surface exists; and this
+// `ready` path says the surface exists; and this
 // surface's route is switched *between paths without remounting*, which the
 // `pathId` reset below is the whole answer to.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PATHS_LIST_QUERY_KEY, pathQueryKey } from "../../lib/api";
+import { PATHS_LIST_QUERY_KEY, isModelKeyRequired, pathQueryKey } from "../../lib/api";
 import { sessionQueryOptions } from "../../lib/auth";
-import { useFeatureFlag } from "../../lib/feature-flags";
 import {
   type Change,
   type ProposalCardState,
@@ -68,9 +67,6 @@ import {
   isAbort,
   streamShapingReply,
 } from "../../lib/tutor-stream";
-
-/** The flag that gates the whole surface until AL-370 flips it (epic #114). */
-const SHAPING_FLAG = "shaping";
 
 /**
  * One of the four one-tap asks (PRD §5.3). Three of them are complete asks and
@@ -152,6 +148,8 @@ export interface ShapingRailState {
   streamingText: string;
   /** Learner-facing copy for the last failed reply, or null. */
   errorMessage: string | null;
+  /** The failed send was `409 model_key_required`: show the key prompt, not a retry. */
+  keyRequired: boolean;
 
   draft: string;
   setDraft: (value: string) => void;
@@ -276,10 +274,8 @@ export function useShapingRail({
   pathReady,
 }: UseShapingRailOptions): ShapingRailState {
   const queryClient = useQueryClient();
-  const flagOn = useFeatureFlag(SHAPING_FLAG);
-  // The same cached session the flag came from — one read, two answers.
   const session = useQuery(sessionQueryOptions);
-  const enabled = flagOn && pathReady;
+  const enabled = pathReady;
 
   const [openState, setOpenState] = useState(false);
   const [draft, setDraft] = useState("");
@@ -290,6 +286,7 @@ export function useShapingRail({
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [keyRequired, setKeyRequired] = useState(false);
   const [confirmingNew, setConfirmingNew] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
   const [model, setModel] = useState("");
@@ -446,6 +443,7 @@ export function useShapingRail({
         // "Your question is still here" claims.
         setDraft(question.content);
         setErrorMessage(failureCopy(error));
+        setKeyRequired(isModelKeyRequired(error));
         setStatus("failed");
       }
     },
@@ -681,6 +679,7 @@ export function useShapingRail({
     thinking: status === "streaming" && streamingText === "",
     streamingText,
     errorMessage,
+    keyRequired,
 
     draft,
     setDraft,

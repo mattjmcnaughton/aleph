@@ -1,12 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
 import { briefReadPingsFor, seedBeat, seedBrief, seedSkippedBriefId } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // The Brief reading surface (PRD §3, TDD §8, AL-531): `routes/briefs.$briefId.tsx`
@@ -15,18 +11,7 @@ import { App } from "./app";
 // read ping. Driven end to end through the real router, MSW, and a stubbed
 // `IntersectionObserver` (jsdom carries none) — `beats-view.test.tsx`'s own seam.
 
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
-
 async function gotoBrief(briefId: string) {
-  useAnalystSession();
   window.history.pushState({}, "", `/briefs/${briefId}`);
   render(<App />);
   return screen.findByTestId("brief-body");
@@ -77,16 +62,6 @@ afterEach(() => {
 const BEAT_ID = "beat-brief-view";
 
 describe("Brief view — /briefs/$briefId", () => {
-  it("[FIX 3, flag off] renders a dead end rather than 'Loading your Brief…' forever", async () => {
-    seedBrief({ id: "brief-flag-off", beatId: BEAT_ID, title: "Flag off" });
-    window.history.pushState({}, "", "/briefs/brief-flag-off");
-    render(<App />);
-
-    await screen.findByTestId("brief-unavailable");
-    expect(screen.queryByText(/loading your brief/i)).toBeNull();
-    expect(screen.queryByTestId("brief-body")).toBeNull();
-  });
-
   it("[PRD §3] renders title, date, and the Markdown body", async () => {
     seedBrief({
       id: "brief-basic",
@@ -219,7 +194,6 @@ describe("Brief view — /briefs/$briefId", () => {
   it("[D2, hand-off item 2] a Skipped entry's id resolves without crashing, showing the unavailable state", async () => {
     seedSkippedBriefId({ id: "brief-skipped", beatId: BEAT_ID });
 
-    useAnalystSession();
     window.history.pushState({}, "", "/briefs/brief-skipped");
     render(<App />);
 
@@ -238,7 +212,6 @@ describe("Brief view — /briefs/$briefId", () => {
     // all for a page it is telling the learner it "couldn't load".
     seedSkippedBriefId({ id: "brief-skipped-no-ping", beatId: BEAT_ID });
 
-    useAnalystSession();
     window.history.pushState({}, "", "/briefs/brief-skipped-no-ping");
     render(<App />);
 
@@ -251,7 +224,6 @@ describe("Brief view — /briefs/$briefId", () => {
   });
 
   it("a deep link to a Brief that doesn't exist shows the unavailable state", async () => {
-    useAnalystSession();
     window.history.pushState({}, "", "/briefs/does-not-exist");
     render(<App />);
 
@@ -278,7 +250,6 @@ describe("Brief view — /briefs/$briefId", () => {
     // through in production dev builds.
     seedBrief({ id: "brief-opened", beatId: BEAT_ID });
 
-    useAnalystSession();
     window.history.pushState({}, "", "/briefs/brief-opened");
     render(
       <StrictMode>
@@ -499,7 +470,6 @@ describe("Brief view — /briefs/$briefId", () => {
     });
     seedBrief({ id: brief.id, beatId: brief.beatId, number: 1 });
 
-    useAnalystSession();
     window.history.pushState({}, "", "/");
     render(<App />);
 

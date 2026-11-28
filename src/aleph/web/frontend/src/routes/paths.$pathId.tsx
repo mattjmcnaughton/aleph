@@ -24,7 +24,6 @@ import { type OutlineUnitView, mergeProposalIntoOutline } from "../lib/shaping";
 import type { Proposal } from "../lib/tutor-stream";
 import { Sidebar, SwitcherSection } from "../components/sidebar";
 import { Workspace } from "../components/workspace";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { PATH_TITLE_MAX_LENGTH } from "../lib/onboarding";
 import { makePollingRefetchInterval } from "../lib/polling";
 import { useRetryGeneration } from "../lib/use-retry-generation";
@@ -54,14 +53,13 @@ const pathViewPollConfig = {
 //
 // **This route is also the shaping rail's mount** (Phase 2B AL-330, D14): the
 // rail tree's third presentation, in `Workspace`'s rail slot, gated on the
-// `shaping` flag and on the outline being `ready` (PRD §5.1 — there must be a
+// outline being `ready` (PRD §5.1 — there must be a
 // structure to shape). Every non-`ready` branch below therefore renders with no
 // rail and no mark, which falls out of `pathReady` rather than being restated
 // per branch.
 function PathView() {
   const { pathId } = Route.useParams();
   const navigate = useNavigate();
-  const flowEnabled = useFeatureFlag("flow");
 
   const pathQuery = useQuery({
     ...pathQueryOptions(pathId),
@@ -113,6 +111,7 @@ function PathView() {
           retrying={retry.retrying}
           retryRateLimited={retry.rateLimited}
           retryErrored={retry.errored}
+          retryKeyRequired={retry.keyRequired}
         />
       ) : detail.status !== "ready" ? (
         <GeneratingState />
@@ -121,12 +120,11 @@ function PathView() {
           detail={detail}
           onOpenLesson={openLesson}
           ghostProposal={shaping.ghostProposal}
-          flowEnabled={flowEnabled}
         />
       )}
 
       {/* The way in, and the way back from the header's collapse. It renders
-          itself only when the rail is closed *and* the surface exists at all. */}
+          itself only when the rail is closed *and* the outline is ready. */}
       <ShapingMark shaping={shaping} />
     </Workspace>
   );
@@ -138,7 +136,6 @@ function ReadyPath({
   detail,
   onOpenLesson,
   ghostProposal,
-  flowEnabled,
 }: {
   detail: PathDetail;
   onOpenLesson: (lessonId: string) => void;
@@ -150,8 +147,6 @@ function ReadyPath({
    * proposal and progress is a fact. Applying is what turns one into the other.
    */
   ghostProposal: Proposal | null;
-  /** Flow's client-only gate (flow TDD D10) — the "Start a flow" link. */
-  flowEnabled: boolean;
 }) {
   const lessons = detail.units.flatMap((unit) => unit.lessons);
   const total = lessons.length;
@@ -204,16 +199,14 @@ function ReadyPath({
             total={total}
             started={complete > 0}
           />
-          {flowEnabled ? (
-            <Link
-              to="/flow/new"
-              search={{ path: detail.id }}
-              data-testid="flow-path-link"
-              className="mt-1 inline-flex min-h-11 items-center px-5 text-sm font-semibold text-porcelain transition-colors hover:text-teal-bright lg:px-6"
-            >
-              Start a flow
-            </Link>
-          ) : null}
+          <Link
+            to="/flow/new"
+            search={{ path: detail.id }}
+            data-testid="flow-path-link"
+            className="mt-1 inline-flex min-h-11 items-center px-5 text-sm font-semibold text-porcelain transition-colors hover:text-teal-bright lg:px-6"
+          >
+            Start a flow
+          </Link>
         </>
       ) : null}
 
@@ -645,11 +638,13 @@ function FailedState({
   retrying,
   retryRateLimited,
   retryErrored,
+  retryKeyRequired,
 }: {
   onRetry: () => void;
   retrying: boolean;
   retryRateLimited: boolean;
   retryErrored: boolean;
+  retryKeyRequired: boolean;
 }) {
   return (
     <StateCard testid="path-failed" variant="error" dataVariant="error" ariaLive="assertive">
@@ -661,6 +656,7 @@ function FailedState({
         testidPrefix="path"
         rateLimited={retryRateLimited}
         errored={retryErrored}
+        keyRequired={retryKeyRequired}
         rateLimitMessage="You've reached today's limit for new paths. Try again tomorrow."
       />
       <button type="button" onClick={onRetry} disabled={retrying} className={`mt-6 ${PRIMARY_CTA}`}>

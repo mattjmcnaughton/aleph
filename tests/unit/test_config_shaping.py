@@ -5,9 +5,8 @@ The block is mechanical plumbing, so the tests here stay narrow: §13's defaults
 the §13 env-var names, the bound that rejects a Proposal cap no Proposal could
 satisfy, the knobs §13 deliberately does *not* add (the carried-turn window,
 reply timeout and semaphore are the tutor's, reused), and
-``scripts/e2e_backend.py`` stubbing the shaper slot and opening the flag (a
-missed assignment would send the browser suite at a live provider, a missed flag
-would hide the surface the suite is there to drive). The ``stub`` production
+``scripts/e2e_backend.py`` stubbing the shaper slot (a missed assignment would
+send the browser suite at a live provider). The ``stub`` production
 guard is covered slot-by-slot by ``test_config_models.py``'s parametrized tests.
 """
 
@@ -17,7 +16,6 @@ import pytest
 from pydantic import ValidationError
 
 from aleph.config import STUB_MODEL_ID, Settings
-from aleph.services.feature_flags import FeatureFlag
 from scripts.e2e_backend import create_stub_app
 
 # Every env var this block reads, cleared so the "defaults" assertions below
@@ -105,36 +103,17 @@ def test_non_positive_proposal_cap_is_rejected() -> None:
 # ``test_config_tutor.py``; asserted here is only AL-301's delta.
 
 
-def test_e2e_backend_boots_with_the_shaper_slot_stubbed_and_the_flag_on(
+def test_e2e_backend_boots_with_the_shaper_slot_stubbed(
     restored_live_settings: Settings,
 ) -> None:
-    """The browser suite must never reach a live provider for a Proposal.
-
-    And it signs in as a plain learner, so the ``shaping`` flag has to be on
-    globally or W17–W21 would fail on an absent surface rather than a broken one.
-    """
+    """The browser suite must never reach a live provider for a Proposal."""
     create_stub_app()
 
     assert restored_live_settings.model_default == STUB_MODEL_ID
-    # ``tutor``, ``streaks``, and ``analyst`` (Phase 6, ticket
-    # AL-560/AL-570) have all since launched and default on in code, which
-    # would make an explicit entry here redundant on its own — but this pin is
-    # kept for all five rather than thinned to just ``shaping``: the suite
-    # asserts against surfaces that must exist, and a silent code-default flip
-    # should surface as a failure here before it turns into a confusing "every
-    # spec 404s on an absent surface" somewhere else. ``flow`` stays pinned
-    # for W34 even though it now defaults on in this feature branch (#262).
-    assert restored_live_settings.feature_flag_default_map == {
-        str(FeatureFlag.TUTOR): True,
-        str(FeatureFlag.SHAPING): True,
-        str(FeatureFlag.STREAKS): True,
-        str(FeatureFlag.ANALYST): True,
-        str(FeatureFlag.FLOW): True,
-    }
     assert restored_live_settings.rate_limit_shaping_messages_per_day == 0
     # Phase 6 (ticket AL-560, code-review follow-up): the analyst's own two
     # settings mutations, pinned here for the identical reason the shaping cap
-    # and the flag map above are — neither was pinned anywhere before this,
+    # above is — neither was pinned anywhere before this,
     # so a silent code-default drift on either would only otherwise surface
     # as W29/W31 getting slower and eventually flaky weeks into a long-lived
     # local `aleph_e2e` database, never as a failing test today. Lowered from

@@ -17,14 +17,15 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from aleph import db
 from aleph.app import create_app
 from aleph.auth import AuthIdentity
 from aleph.config import settings
-from aleph.models import User, UserModelKey
+from aleph.models import Level, Path, PathStatus, User, UserModelKey
 from aleph.services import model_keys
+from aleph.services.generation import generation_orchestrator
 from aleph.services.openrouter import ModelKeyRequiredError, resolve_model
 
 if TYPE_CHECKING:
@@ -97,13 +98,11 @@ def fake() -> FakeOpenRouter:
 
 
 @pytest.fixture
-def configured(monkeypatch: pytest.MonkeyPatch) -> None:
+def configured(monkeypatch: pytest.MonkeyPatch, model_keys_needed: None) -> None:
     monkeypatch.setattr(
         settings, "model_key_encryption_key", Fernet.generate_key().decode()
     )
     monkeypatch.setattr(settings, "openrouter_management_key", MANAGEMENT_KEY)
-    monkeypatch.setattr(settings, "openrouter_api_key", "sk-shared-operator-key")
-    monkeypatch.setattr(settings, "feature_flag_defaults", "model_keys:on")
 
 
 @pytest.fixture
@@ -138,6 +137,21 @@ async def _learner_id() -> uuid.UUID:
     return user_id
 
 
+async def _has_model_key(client: AsyncClient) -> bool:
+    return (await client.get("/api/v1/auth/session")).json()["user"]["has_model_key"]
+
+
+async def _assert_refused(client: AsyncClient) -> None:
+    """An AI-starting route answers 409 model_key_required and starts nothing."""
+    resp = await client.post(
+        "/api/v1/paths", json={"topic": "Rust ownership", "level": "new_to_it"}
+    )
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["details"]["reason"] == "model_key_required"
+    async with db.new_session() as session:
+        assert await session.scalar(select(func.count()).select_from(Path)) == 0
+
+
 async def _model_for(user_id: uuid.UUID):  # noqa: ANN202 - a pydantic-ai Model.
     return await model_keys.resolve_for_user(
         resolve_model, "openai/gpt-6-luna", user_id
@@ -152,13 +166,17 @@ async def test_own_key_is_checked_stored_encrypted_and_pays_for_model_calls(
     async with _signed_in(app, monkeypatch) as client:
         assert (await client.get(URL)).json()["source"] is None
         user_id = await _learner_id()
-        # The flag is on and there is no key: the call fails, never the shared key.
+        # No key yet: there is no shared key, so AI work is refused up front
+        # with the code the client turns into its "add your key" prompt.
+        assert await _has_model_key(client) is False
+        await _assert_refused(client)
         with pytest.raises(ModelKeyRequiredError):
             await _model_for(user_id)
 
         resp = await client.put(URL, json={"key": OWN_KEY}, headers=ORIGIN)
         assert resp.status_code == 200, resp.text
         assert resp.json() == {
+            "available": True,
             "source": "own",
             "hint": "7f3a",
             "limit_usd": None,
@@ -175,6 +193,7 @@ async def test_own_key_is_checked_stored_encrypted_and_pays_for_model_calls(
 
         model = await _model_for(user_id)
         assert model.client.api_key == OWN_KEY
+        assert await _has_model_key(client) is True
 
         usage = (await client.get(f"{URL}/usage")).json()
         assert usage["usd_today"] == 0.25
@@ -183,6 +202,7 @@ async def test_own_key_is_checked_stored_encrypted_and_pays_for_model_calls(
 
         resp = await client.delete(URL, headers=ORIGIN)
         assert resp.json()["source"] is None
+        assert await _has_model_key(client) is False
         with pytest.raises(ModelKeyRequiredError):
             await _model_for(user_id)
 
@@ -208,14 +228,20 @@ async def test_bad_keys_are_refused_without_echoing_them(
 
 @pytest.mark.anyio
 @pytest.mark.usefixtures("configured")
-async def test_flag_off_keeps_the_shared_key_and_hides_the_routes(
+async def test_an_unreadable_key_counts_as_no_key(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "feature_flag_defaults", "model_keys:off")
     async with _signed_in(app, monkeypatch) as client:
-        assert (await client.get(URL)).status_code == 404
-        model = await _model_for(await _learner_id())
-        assert model.client.api_key == "sk-shared-operator-key"
+        resp = await client.put(URL, json={"key": OWN_KEY}, headers=ORIGIN)
+        assert resp.status_code == 200, resp.text
+        # A rotated encryption key can no longer read the saved key.
+        monkeypatch.setattr(
+            settings, "model_key_encryption_key", Fernet.generate_key().decode()
+        )
+        assert await _has_model_key(client) is False
+        await _assert_refused(client)
+    with pytest.raises(ModelKeyRequiredError):
+        await _model_for(await _learner_id())
 
 
 @pytest.mark.anyio
@@ -269,11 +295,43 @@ async def test_provisioned_key_has_the_default_limit_and_can_be_revoked(
 
 @pytest.mark.anyio
 @pytest.mark.usefixtures("configured")
-async def test_saving_needs_the_encryption_key(
+async def test_without_the_encryption_key_settings_say_so_and_ai_is_refused(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "model_key_encryption_key", "")
     async with _signed_in(app, monkeypatch) as client:
+        shown = await client.get(URL)
+        assert shown.status_code == 200
+        assert shown.json()["available"] is False
         resp = await client.put(URL, json={"key": OWN_KEY}, headers=ORIGIN)
         assert resp.status_code == 503
         assert resp.json()["error"]["details"]["reason"] == "model_keys_unconfigured"
+        await _assert_refused(client)
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("configured")
+async def test_generation_without_a_key_claims_nothing_and_leaves_the_path_pending(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A poll or the reconciler resuming a keyless learner's path skips it
+    cleanly: no claim, no ``failed`` row, so it runs once they add a key."""
+    async with _signed_in(app, monkeypatch):
+        user_id = await _learner_id()
+    async with db.new_session() as session:
+        path = Path(
+            user_id=user_id,
+            topic="Rust ownership",
+            level=Level.NEW_TO_IT,
+            status=PathStatus.PENDING,
+        )
+        session.add(path)
+        await session.commit()
+        path_id = path.id
+
+    await generation_orchestrator.resume_path(path_id)
+
+    async with db.new_session() as session:
+        stored = await session.get(Path, path_id)
+        assert stored is not None
+        assert stored.status == PathStatus.PENDING

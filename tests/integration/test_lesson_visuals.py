@@ -245,7 +245,6 @@ async def test_the_lesson_api_serves_the_visual_by_uuid(
 async def test_a_revision_drops_the_visual_and_undo_restores_it_by_id(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)

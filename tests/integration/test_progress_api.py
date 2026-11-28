@@ -216,22 +216,8 @@ async def _summary(
 
 
 @pytest.mark.anyio
-async def test_flag_off_hides_the_summary_route(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_disabled: None
-) -> None:
-    """Off by default (D7): the surface answers ``404``, not ``403``."""
-    async with _client(app) as client:
-        await _sign_in(client, monkeypatch, OWNER)
-
-        response = await client.get(SUMMARY_URL)
-
-    assert response.status_code == 404, response.text
-    assert response.json()["error"]["code"] == "not_found"
-
-
-@pytest.mark.anyio
 async def test_flag_on_serves_the_summary(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -244,7 +230,7 @@ async def test_flag_on_serves_the_summary(
 
 @pytest.mark.anyio
 async def test_out_of_range_offset_is_422(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -265,7 +251,7 @@ async def test_out_of_range_offset_is_422(
 @pytest.mark.anyio
 @pytest.mark.workflow("W22")
 async def test_the_summary_folds_two_paths_into_one_global_streak(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Two paths, several days: the global fold, the per-path breakdown, and
     ``best_streak`` exceeding ``current_streak`` at both levels.
@@ -304,7 +290,7 @@ async def test_the_summary_folds_two_paths_into_one_global_streak(
 
 @pytest.mark.anyio
 async def test_a_path_with_no_completions_is_absent_from_paths(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D5/§14 R2: an untouched path never appears, not even with zeros."""
     async with _client(app) as client:
@@ -421,7 +407,7 @@ async def test_the_timezone_case_matches_under_a_non_utc_session_guc() -> None:
 
 @pytest.mark.anyio
 async def test_another_learners_completions_never_appear(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as owner, _client(app) as other:
         owner_id = await _sign_in(owner, monkeypatch, OWNER)
@@ -452,7 +438,7 @@ async def test_another_learners_completions_never_appear(
 
 @pytest.mark.anyio
 async def test_recompleting_a_lesson_does_not_change_the_payload(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The ``completed_at IS NULL`` guard means a second complete is a no-op."""
     async with _client(app) as client:
@@ -475,7 +461,7 @@ async def test_recompleting_a_lesson_does_not_change_the_payload(
 
 @pytest.mark.anyio
 async def test_apply_and_undo_a_shaping_change_leaves_the_payload_untouched(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D8's other half: Undo never touches progress (Phase 2B §5.7).
 
@@ -542,7 +528,7 @@ def _addition_proposal() -> dict:
 
 @pytest.mark.anyio
 async def test_deleting_a_path_erases_its_days_from_the_global_streak(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, streaks_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The accepted wart (PRD §4.6), pinned so it is a decision with a test."""
     async with _client(app) as client:

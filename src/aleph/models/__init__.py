@@ -31,7 +31,6 @@ from aleph.models.enums import (
     PathChangeStatus,
     PathStatus,
 )
-from aleph.models.feature_flags import UserFeatureOverride
 from aleph.models.learning_summary import LearningSummary
 from aleph.models.lesson import Lesson
 from aleph.models.lesson_visual import LessonVisual
@@ -91,5 +90,4 @@ __all__ = [
     "Unit",
     "User",
     "UserModelKey",
-    "UserFeatureOverride",
 ]

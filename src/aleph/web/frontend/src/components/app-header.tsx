@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { getPushConfig } from "../lib/api";
 import { sessionQueryOptions } from "../lib/auth";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { AlephLogo } from "./aleph-logo";
 import { ReportBug } from "./report-bug";
 import { useLogout } from "./use-logout";
@@ -41,10 +40,6 @@ function AccountMenu() {
   const session = useQuery(sessionQueryOptions);
   const config = useQuery({ queryKey: ["push-config-menu"], queryFn: getPushConfig });
   const detailsRef = useRef<HTMLDetailsElement>(null);
-  const summaryEnabled = useFeatureFlag("learning_summary");
-  const publicProfilesEnabled = useFeatureFlag("public_profiles");
-  const mcpEnabled = useFeatureFlag("mcp");
-  const modelKeysEnabled = useFeatureFlag("model_keys");
 
   const user = session.data?.authenticated ? session.data.user : null;
   const name = user?.display_name ?? "";
@@ -102,45 +97,37 @@ function AccountMenu() {
           >
             About you
           </Link>
-          {summaryEnabled ? (
-            <Link
-              to="/learning"
-              onClick={close}
-              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
-            >
-              Your learning
-            </Link>
-          ) : null}
-          {publicProfilesEnabled ? (
-            <Link
-              to="/settings/public-profile"
-              onClick={close}
-              data-testid="account-menu-public-profile"
-              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
-            >
-              Public profile
-            </Link>
-          ) : null}
-          {mcpEnabled ? (
-            <Link
-              to="/settings/api-keys"
-              onClick={close}
-              data-testid="account-menu-api-keys"
-              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
-            >
-              API keys
-            </Link>
-          ) : null}
-          {modelKeysEnabled ? (
-            <Link
-              to="/settings/model-key"
-              onClick={close}
-              data-testid="account-menu-model-key"
-              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
-            >
-              AI key
-            </Link>
-          ) : null}
+          <Link
+            to="/learning"
+            onClick={close}
+            className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+          >
+            Your learning
+          </Link>
+          <Link
+            to="/settings/public-profile"
+            onClick={close}
+            data-testid="account-menu-public-profile"
+            className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+          >
+            Public profile
+          </Link>
+          <Link
+            to="/settings/api-keys"
+            onClick={close}
+            data-testid="account-menu-api-keys"
+            className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+          >
+            API keys
+          </Link>
+          <Link
+            to="/settings/model-key"
+            onClick={close}
+            data-testid="account-menu-model-key"
+            className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+          >
+            AI key
+          </Link>
           {user?.report_bug ? (
             <Link
               to="/settings/bug-reports"

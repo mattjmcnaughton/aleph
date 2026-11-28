@@ -24,7 +24,7 @@ const WINDOW_DAYS = 49;
 const ZERO_WINDOW = buildActivity(Array.from({ length: WINDOW_DAYS }, () => 0));
 
 describe("ActivityStrip", () => {
-  it("renders nothing for undefined (loading, flag off, or a failed GET — TDD §5.4)", () => {
+  it("renders nothing for undefined (loading or a failed GET — TDD §5.4)", () => {
     render(<ActivityStrip activity={undefined} />);
     expect(screen.queryByTestId("activity-strip")).toBeNull();
   });

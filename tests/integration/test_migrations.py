@@ -45,6 +45,8 @@ STREAK_INDEX_NAME = "ix_lessons_path_id_completed_at"
 PHASE_1_TABLES = ("users", "paths", "units", "lessons", "quick_checks", "attempts")
 PHASE_2_TABLES = ("conversations", "messages")
 FLAGS_TABLE = "user_feature_overrides"
+# 0033 drops the flag-override table again, so tests about it start here.
+BEFORE_FLAG_DROP = "0034_bug_reports"
 CHANGES_TABLE = "path_changes"
 
 
@@ -248,6 +250,7 @@ def test_feature_flag_migration_downgrades_and_reapplies_cleanly(
     isolated_database: str,
 ) -> None:
     database_url = isolated_database
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
 
     assert FLAGS_TABLE in asyncio.run(_tables(database_url))
     asyncio.run(_seed_phase_1_row(database_url))
@@ -276,6 +279,7 @@ def test_feature_flag_migration_downgrades_and_reapplies_cleanly(
 def test_feature_flag_migration_creates_the_documented_columns(
     isolated_database: str,
 ) -> None:
+    run_alembic(isolated_database, BEFORE_FLAG_DROP, downgrade=True)
     assert asyncio.run(_columns(isolated_database, FLAGS_TABLE)) == {
         "user_id",
         "flag_key",
@@ -289,6 +293,7 @@ def test_feature_flag_overrides_cascade_when_a_user_is_deleted(
 ) -> None:
     """``ON DELETE CASCADE`` is a schema property, asserted at the SQL level."""
     database_url = isolated_database
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
     asyncio.run(_seed_phase_1_row(database_url))
     asyncio.run(_seed_override(database_url, "tutor"))
 
@@ -487,6 +492,7 @@ def test_earlier_tables_keep_their_columns_through_the_shaping_reversal(
 ) -> None:
     """2B adds columns and one table; it removes nothing from what came before."""
     database_url = isolated_database
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
     tracked = (*PHASE_1_TABLES, *PHASE_2_TABLES, FLAGS_TABLE)
 
     before = {table: asyncio.run(_columns(database_url, table)) for table in tracked}
@@ -997,6 +1003,7 @@ def test_earlier_tables_are_unchanged_by_the_streak_index_migration(
 ) -> None:
     """The step adds one index; it alters no table or column."""
     database_url = isolated_database
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
     tracked = (*PHASE_1_TABLES, *PHASE_2_TABLES, FLAGS_TABLE, CHANGES_TABLE)
 
     before = {table: asyncio.run(_columns(database_url, table)) for table in tracked}
@@ -1128,6 +1135,7 @@ def test_earlier_tables_are_unchanged_by_the_flashcards_migration(
 ) -> None:
     """The Phase 3 branch adds three tables; it alters none of the existing ones."""
     database_url = isolated_database
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
     tracked = (
         *PHASE_1_TABLES,
         *PHASE_2_TABLES,
@@ -2022,6 +2030,12 @@ LATER_TABLES = {
 }
 
 
+def _without_flags(tables: set[str]) -> set[str]:
+    """Tables minus the flag-override table, which 0033 drops and every
+    downgrade below it recreates (empty)."""
+    return tables - {FLAGS_TABLE}
+
+
 def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
     isolated_database: str,
 ) -> None:
@@ -2033,7 +2047,7 @@ def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
     # ``reasonings`` is 0027's, ``api_keys`` 0028's, ``oauth_codes`` 0029's and
     # the Material tables
     # are 0026's, so all of them are gone below 0024 too.
-    assert asyncio.run(_tables(database_url)) == (
+    assert _without_flags(asyncio.run(_tables(database_url))) == (
         at_head
         - {"lesson_visuals", "reasonings", "api_keys", "oauth_codes"}
         - LATER_TABLES
@@ -2041,7 +2055,7 @@ def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
     )
     assert "lesson_visual_kind" not in asyncio.run(_enum_types(database_url))
     run_alembic(database_url, "0024_lesson_visuals")
-    assert asyncio.run(_tables(database_url)) == (
+    assert _without_flags(asyncio.run(_tables(database_url))) == (
         at_head
         - {"reasonings", "api_keys", "oauth_codes"}
         - MATERIAL_TABLES
@@ -2084,7 +2098,7 @@ def test_linked_material_migration_downgrades_and_reapplies_cleanly(
 
     run_alembic(database_url, "0025_public_profiles", downgrade=True)
     # 0027, 0028 and 0029 sit above, so their tables go too.
-    assert asyncio.run(_tables(database_url)) == (
+    assert _without_flags(asyncio.run(_tables(database_url))) == (
         tables
         - MATERIAL_TABLES
         - {"reasonings", "api_keys", "oauth_codes"}
@@ -2096,7 +2110,7 @@ def test_linked_material_migration_downgrades_and_reapplies_cleanly(
         )
 
     run_alembic(database_url, "head")
-    assert asyncio.run(_tables(database_url)) == tables
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables
     for table in MATERIAL_COLUMNS:
         assert asyncio.run(_columns(database_url, table)) == columns[table]
 
@@ -2112,7 +2126,9 @@ def test_quick_check_explanations_migration_downgrades_and_reapplies_cleanly(
     assert "grading_key" in columns
 
     run_alembic(database_url, "0026_linked_material", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES - {
+    assert _without_flags(
+        asyncio.run(_tables(database_url))
+    ) == tables - LATER_TABLES - {
         "reasonings",
         "api_keys",
         "oauth_codes",
@@ -2122,7 +2138,7 @@ def test_quick_check_explanations_migration_downgrades_and_reapplies_cleanly(
     }
 
     run_alembic(database_url, "head")
-    assert asyncio.run(_tables(database_url)) == tables
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables
     assert asyncio.run(_columns(database_url, "quick_checks")) == columns
 
 
@@ -2135,12 +2151,12 @@ def test_api_keys_migration_downgrades_and_reapplies_cleanly(
     assert "api_keys" in tables
 
     run_alembic(database_url, "0027_quick_check_explanations", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == (
+    assert _without_flags(asyncio.run(_tables(database_url))) == (
         tables - {"api_keys", "oauth_codes"} - LATER_TABLES
     )
 
     run_alembic(database_url, "head")
-    assert asyncio.run(_tables(database_url)) == tables
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables
 
 
 API_KEY_0028_COLUMNS = {
@@ -2173,13 +2189,13 @@ def test_mcp_oauth_migration_downgrades_and_reapplies_cleanly(
     )
 
     run_alembic(database_url, "0028_api_keys", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == (
+    assert _without_flags(asyncio.run(_tables(database_url))) == (
         tables - {"oauth_codes"} - LATER_TABLES
     )
     assert asyncio.run(_columns(database_url, "api_keys")) == API_KEY_0028_COLUMNS
 
     run_alembic(database_url, "head")
-    assert asyncio.run(_tables(database_url)) == tables
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables
     assert asyncio.run(_columns(database_url, "api_keys")) == (
         API_KEY_0028_COLUMNS | API_KEY_CONNECTION_COLUMNS
     )
@@ -2196,7 +2212,7 @@ def test_paper_digests_migration_downgrades_and_reapplies_cleanly(
         assert added <= columns[table]
 
     run_alembic(database_url, "0029_mcp_oauth", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables - LATER_TABLES
     for table, added in PAPER_COLUMNS.items():
         assert asyncio.run(_columns(database_url, table)) == columns[table] - added
 
@@ -2214,10 +2230,10 @@ def test_starting_points_migration_downgrades_and_reapplies_cleanly(
     assert "starting_points" in tables
 
     run_alembic(database_url, "0030_paper_digests", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables - LATER_TABLES
 
     run_alembic(database_url, "head")
-    assert asyncio.run(_tables(database_url)) == tables
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables
 
 
 def test_user_model_keys_migration_downgrades_and_reapplies_cleanly(
@@ -2229,7 +2245,7 @@ def test_user_model_keys_migration_downgrades_and_reapplies_cleanly(
     assert MODEL_KEYS_TABLE in tables
 
     run_alembic(database_url, "0031_starting_points", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables - {
         MODEL_KEYS_TABLE,
         ACCESS_REQUESTS_TABLE,
         BUG_REPORTS_TABLE,
@@ -2249,7 +2265,7 @@ def test_access_requests_migration_downgrades_and_reapplies_cleanly(
     assert ACCESS_REQUESTS_TABLE in tables
 
     run_alembic(database_url, "0032_user_model_keys", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables - {
         ACCESS_REQUESTS_TABLE,
         BUG_REPORTS_TABLE,
     }
@@ -2268,7 +2284,24 @@ def test_bug_reports_migration_downgrades_and_reapplies_cleanly(
     assert BUG_REPORTS_TABLE in tables
 
     run_alembic(database_url, "0035_access_requests", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {BUG_REPORTS_TABLE}
+    assert _without_flags(asyncio.run(_tables(database_url))) == tables - {
+        BUG_REPORTS_TABLE
+    }
+
+    run_alembic(database_url, "head")
+    assert asyncio.run(_tables(database_url)) == tables
+
+
+def test_drop_feature_flags_migration_downgrades_and_reapplies_cleanly(
+    isolated_database: str,
+) -> None:
+    """0033 drops ``user_feature_overrides`` and nothing else."""
+    database_url = isolated_database
+    tables = asyncio.run(_tables(database_url))
+    assert FLAGS_TABLE not in tables
+
+    run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
+    assert asyncio.run(_tables(database_url)) == tables | {FLAGS_TABLE}
 
     run_alembic(database_url, "head")
     assert asyncio.run(_tables(database_url)) == tables

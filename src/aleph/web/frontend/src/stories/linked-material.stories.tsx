@@ -3,9 +3,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { MaterialField, type MaterialFieldProps } from "../components/material-field";
 import type { MaterialDraft } from "../components/material-items";
-import type { AuthSession, AuthUser, MaterialMode } from "../lib/api";
+import type { MaterialMode } from "../lib/api";
 import { AppAt } from "./app-at";
-import { sessionHandler, seedWorld, worldSession } from "./world";
+import { seedWorld } from "./world";
 
 // Linked Material (docs/tdds/linked-material.md): the real Material field on
 // New path, and its states. Replaces the exploration's concept storyboard.
@@ -83,20 +83,10 @@ export const ReadFailed: Story = {
   args: { items: [DOCS, PAYWALLED], mode: "start", failures: { 1: "empty" } },
 };
 
-const materialSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: {
-    ...(worldSession.user as AuthUser),
-    feature_flags: { ...(worldSession.user as AuthUser).feature_flags, material: true },
-  },
-};
-
 export const NewPathScreen: StoryObj<typeof AppAt> = {
   name: "6. On the New path form",
   render: () => <AppAt url="/new?topic=Warp%20factories" />,
-  beforeEach: ({ msw }) => {
+  beforeEach: () => {
     seedWorld();
-    msw.use(sessionHandler(materialSession));
   },
 };

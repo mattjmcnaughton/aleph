@@ -1,26 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
 import { briefReadPingsFor, seedBeat, seedBrief } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
-import { server } from "../mocks/server";
 import { App } from "./app";
 
 // The home "Brief ready" indicator (mock E): when any Beat has unread Briefs,
 // the Beats section moves up above the day's state, its header carries an
 // "N new" chip, and each Beat with news is highlighted with an unread dot.
 // With nothing unread, home keeps its usual order.
-
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
 
 async function gotoHome(): Promise<void> {
   window.history.pushState({}, "", "/");
@@ -64,7 +50,6 @@ function precedes(a: Element, b: Element): boolean {
 
 describe("Home — the Brief-ready indicator", () => {
   it("moves the Beats section above the day's state when a Brief is unread", async () => {
-    useAnalystSession();
     seedUnread("beat-news", "eClinical industry watch");
 
     await gotoHome();
@@ -76,7 +61,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("keeps the Beats section below the paths when nothing is unread", async () => {
-    useAnalystSession();
     seedRead("beat-quiet", "eClinical industry watch");
 
     await gotoHome();
@@ -90,7 +74,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("shows an 'N new' chip counting unread Briefs across Beats, even when collapsed", async () => {
-    useAnalystSession();
     seedUnread("beat-a", "EU AI regulation", 2);
     seedUnread("beat-b", "eClinical industry watch", 1);
 
@@ -104,7 +87,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("highlights a Beat with unread Briefs and leaves a read one alone", async () => {
-    useAnalystSession();
     seedUnread("beat-news", "eClinical industry watch");
     seedRead("beat-quiet", "EU AI regulation");
 
@@ -121,7 +103,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("a refused Beat keeps its refusal treatment", async () => {
-    useAnalystSession();
     seedBeat({
       id: "beat-refused",
       topic: "Something out of scope",
@@ -138,7 +119,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("sorts Beats with unread Briefs first, keeping the rest in order", async () => {
-    useAnalystSession();
     // The list API is newest first, so these come back as: read-2, read-1, news.
     seedUnread("beat-news", "eClinical industry watch");
     seedRead("beat-read-1", "EU AI regulation");
@@ -154,7 +134,6 @@ describe("Home — the Brief-ready indicator", () => {
   });
 
   it("returns to the usual layout once the Brief has been read", async () => {
-    useAnalystSession();
     seedUnread("beat-news", "eClinical industry watch");
     seedBrief({ id: "beat-news-brief-1", beatId: "beat-news", number: 1 });
 

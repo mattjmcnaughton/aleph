@@ -1,10 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
 import { createPathBodies } from "../mocks/paths";
-import { server } from "../mocks/server";
 import {
   EXAMPLE_CHECK,
   EXAMPLE_RESULT,
@@ -18,15 +14,6 @@ import { App } from "./app";
 // is created until "Build my path".
 
 const LINK = /check what you know/i;
-
-function useFlag(enabled: boolean): void {
-  const session: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { starting_point: enabled } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 async function gotoForm(topic = "Rust ownership") {
   window.history.pushState({}, "", "/new");
@@ -60,14 +47,7 @@ async function answerAll() {
 }
 
 describe("Starting point — /new", () => {
-  it("is hidden while the flag is off", async () => {
-    useFlag(false);
-    await gotoForm();
-    expect(screen.queryByRole("button", { name: LINK })).toBeNull();
-  });
-
   it("sends the answers, and Use these fills only the checked changes", async () => {
-    useFlag(true);
     await gotoForm();
     const guidance = screen.getByRole("textbox", {
       name: "Additional guidance",
@@ -119,7 +99,6 @@ describe("Starting point — /new", () => {
   });
 
   it("shows a failed question run and lets the learner try again", async () => {
-    useFlag(true);
     configureStartingPoints({ startFailures: 1 });
     await gotoForm();
     click(LINK);

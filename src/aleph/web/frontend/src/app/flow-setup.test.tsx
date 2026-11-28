@@ -1,8 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathList } from "../lib/api";
-import { learnerUser } from "../mocks/handlers";
+import { API_V1_BASE, type PathList } from "../lib/api";
 import { seedLesson } from "../mocks/lessons";
 import { COMPLETE_PATH_UNITS, FRESH_PATH_UNITS, MID_PATH_UNITS, seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -10,15 +9,6 @@ import { App } from "./app";
 
 // `/flow/new`, the setup sheet (flow TDD §5.6, mock screen 02) — driven end to
 // end through the real router, TanStack Query and the paths fake.
-
-function useFlowSession(): void {
-  const session: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { flow: true } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 const FRESH_ID = "p-fresh0-0000-4000-8000-000000000001";
 const MID_ID = "p-mid000-0000-4000-8000-000000000001";
@@ -87,7 +77,6 @@ describe("Flow setup — /flow/new", () => {
     [FRESH_ID, `?path=${MID_ID}`, [MID_ID]],
     [FRESH_ID, `?paths=${MID_ID}&path=${FRESH_ID}`, [MID_ID]],
   ])("resolves server selection %s with scope %s", async (resumeId, search, expected) => {
-    useFlowSession();
     seedThreePaths();
     const listing = (await (await fetch(`${API_V1_BASE}/paths`)).json()) as PathList;
     expect(
@@ -116,7 +105,6 @@ describe("Flow setup — /flow/new", () => {
     ["?order=serial", "serial"],
     ["?order=random", "random"],
   ])("uses the requested order or Random by default: %s", async (search, expected) => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup(search);
     expect(await screen.findByTestId(`flow-order-${expected}`)).toHaveAttribute(
@@ -126,7 +114,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("Start reads 'Pick a path to start' and disables with nothing selected", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -139,7 +126,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("names the exact lesson count, capped at what's left, with the cap suffix", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -163,7 +149,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("'Until I stop' reads with no number at all", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -173,7 +158,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("sums 'N left' across the selected paths only, not every path", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -190,7 +174,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("the finished path is listed, disabled, and excluded from Select all", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     const donePick = (await screen.findByTestId(`flow-path-${DONE_ID}`)) as HTMLButtonElement;
@@ -210,7 +193,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("Clear deselects both live paths, and Select all restores them", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -228,7 +210,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("the order control appears only once two paths are selected", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -243,7 +224,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("Start writes the record and lands on the first lesson's route", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -258,7 +238,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("preselects the path named by ?path= when it is eligible", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup(`?path=${MID_ID}`);
 
@@ -268,7 +247,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("Not now links back home", async () => {
-    useFlowSession();
     seedThreePaths();
     await gotoSetup();
     await screen.findByTestId(`flow-path-${FRESH_ID}`);
@@ -277,7 +255,6 @@ describe("Flow setup — /flow/new", () => {
   });
 
   it("shows the empty state, no picks, when no path is flowable", async () => {
-    useFlowSession();
     seedPath({
       id: DONE_ID,
       topic: "Git internals",
@@ -288,13 +265,5 @@ describe("Flow setup — /flow/new", () => {
 
     await screen.findByTestId("flow-new-empty");
     expect(screen.queryByTestId(`flow-path-${DONE_ID}`)).toBeNull();
-  });
-
-  it("renders the unavailable dead-end when the flag is off", async () => {
-    // Default learner session ships every flag off — no `flow-setup` shell at
-    // all in this branch, so this bypasses `gotoSetup`'s wait for it.
-    window.history.pushState({}, "", "/flow/new");
-    render(<App />);
-    await screen.findByTestId("flow-new-unavailable");
   });
 });

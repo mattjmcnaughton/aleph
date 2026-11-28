@@ -1,29 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  type Level,
-  PATHS_LIST_QUERY_KEY,
-  type PathDetail,
-  type PathDraft,
-  createPath,
-  isPathStatusTerminal,
-  isRateLimited,
-  isValidationError,
-  pathQueryKey,
-  pathQueryOptions,
-  publicPathQueryOptions,
-  isNotFound,
-  type MaterialMode,
-  materialFailures,
-  retryPath,
-} from "../lib/api";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { MaterialField } from "../components/material-field";
 import { type MaterialDraft, toInput } from "../components/material-items";
 import { fillEmptyFields, parseFrom } from "../lib/public-profiles";
 import { AboutYouApplies } from "../components/about-you-applies";
 import { ModelPicker } from "../components/model-picker";
+import { ModelKeyPrompt } from "../components/model-key-prompt";
 import { announcePathCreated } from "../components/push-lifecycle";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { CopyCredit } from "../components/public-profile";
@@ -32,6 +15,24 @@ import { usePathDraft } from "../components/path-draft/use-path-draft";
 import { LevelFieldset } from "../components/level-fieldset";
 import { StartingPointCard } from "../components/starting-point-card";
 import { appendGuidance } from "../lib/starting-point";
+import {
+  type Level,
+  type MaterialMode,
+  PATHS_LIST_QUERY_KEY,
+  type PathDetail,
+  type PathDraft,
+  createPath,
+  isModelKeyRequired,
+  isNotFound,
+  isPathStatusTerminal,
+  isRateLimited,
+  isValidationError,
+  materialFailures,
+  pathQueryKey,
+  pathQueryOptions,
+  publicPathQueryOptions,
+  retryPath,
+} from "../lib/api";
 import { TeachingStyleField } from "../components/teaching-style-field";
 import { PRIMARY_CTA, RetryNotices, Spinner, StateCard } from "../components/state-card";
 import { sessionQueryOptions } from "../lib/auth";
@@ -108,14 +109,12 @@ function NewPath() {
   // `buildCreatePathInput` drops the key rather than sending an empty id.
   const [modelOutline, setModelOutline] = useState(MODEL_SLOT_DEFAULT);
   const [modelLesson, setModelLesson] = useState(MODEL_SLOT_DEFAULT);
-  // Linked Material (CONTEXT.md), behind the dark `material` flag. Read by the
-  // server at create; nothing is fetched while the learner edits.
-  const materialEnabled = useFeatureFlag("material");
+  // Linked Material (CONTEXT.md). Read by the server at create; nothing is
+  // fetched while the learner edits.
   const [material, setMaterial] = useState<MaterialDraft[]>([]);
   const [materialMode, setMaterialMode] = useState<MaterialMode>("teach");
-  // Starting point (docs/prds/starting-point.md), behind the dark
-  // `starting_point` flag: questions under Level whose result only fills the form.
-  const startingPointEnabled = useFeatureFlag("starting_point");
+  // Starting point (docs/prds/starting-point.md): questions under Level whose
+  // result only fills the form.
 
   // A Copy (CONTEXT.md): fetch the Shared path's creation inputs once, fill
   // only the fields still empty, and send its id for credit. Never submits on
@@ -248,7 +247,7 @@ function NewPath() {
         modelOutline,
         modelLesson,
         sourcePathId: source?.id,
-        material: materialEnabled ? material.map(toInput) : undefined,
+        material: material.map(toInput),
         materialMode,
       }),
     );
@@ -276,8 +275,14 @@ function NewPath() {
     isValidationError(createMutation.error);
   // Everything else — including a 422 the picker did not cause — falls through
   // to the generic surface, so no failed create is ever silent.
+  // No OpenRouter key: the prompt to add one, not a generic failure.
+  const keyRequired = createMutation.isError && isModelKeyRequired(createMutation.error);
   const createFailed =
-    createMutation.isError && !rateLimited && !modelRejected && failedMaterial === null;
+    createMutation.isError &&
+    !rateLimited &&
+    !keyRequired &&
+    !modelRejected &&
+    failedMaterial === null;
 
   return (
     <main className="page">
@@ -352,40 +357,35 @@ function NewPath() {
           onSearchLessonsChange={setSearchLessons}
           onSubmit={onSubmit}
           submitting={createMutation.isPending}
-          submittingLabel={
-            materialEnabled && material.length > 0 ? "Reading your Material…" : undefined
-          }
+          submittingLabel={material.length > 0 ? "Reading your Material…" : undefined}
           startingPoint={
-            startingPointEnabled ? (
-              <StartingPointCard
-                topic={topic}
-                level={level}
-                guidance={guidance}
-                onUse={({ level: proposed, lines }) => {
-                  if (proposed) changeLevel(proposed);
-                  setGuidance((current) => appendGuidance(current, lines, GUIDANCE_MAX_LENGTH));
-                }}
-              />
-            ) : null
+            <StartingPointCard
+              topic={topic}
+              level={level}
+              guidance={guidance}
+              onUse={({ level: proposed, lines }) => {
+                if (proposed) changeLevel(proposed);
+                setGuidance((current) => appendGuidance(current, lines, GUIDANCE_MAX_LENGTH));
+              }}
+            />
           }
           materialField={
-            materialEnabled ? (
-              <MaterialField
-                items={material}
-                onItemsChange={(items) => {
-                  setMaterial(items);
-                  // The reasons are by index; any edit makes them stale.
-                  if (failedMaterial) createMutation.reset();
-                }}
-                mode={materialMode}
-                onModeChange={setMaterialMode}
-                failures={Object.fromEntries(
-                  (failedMaterial ?? []).map((failure) => [failure.index, failure.reason]),
-                )}
-              />
-            ) : null
+            <MaterialField
+              items={material}
+              onItemsChange={(items) => {
+                setMaterial(items);
+                // The reasons are by index; any edit makes them stale.
+                if (failedMaterial) createMutation.reset();
+              }}
+              mode={materialMode}
+              onModeChange={setMaterialMode}
+              failures={Object.fromEntries(
+                (failedMaterial ?? []).map((failure) => [failure.index, failure.reason]),
+              )}
+            />
           }
           rateLimited={rateLimited}
+          keyRequired={keyRequired}
           errored={createFailed}
           // Assembled here rather than relayed as eight props the form only
           // forwards: the picker's state and its error live in this component,
@@ -430,6 +430,7 @@ function NewPath() {
           retrying={retry.retrying}
           retryRateLimited={retry.rateLimited}
           retryErrored={retry.errored}
+          retryKeyRequired={retry.keyRequired}
           onEdit={backToEditing}
         />
       ) : null}
@@ -454,11 +455,13 @@ interface FormProps {
   submitting: boolean;
   /** Replaces "Starting…" while the server reads Material. */
   submittingLabel?: string;
-  /** The Material field, when the `material` flag is on; placed under the topic. */
+  /** The Material field, placed under the topic. */
   materialField?: React.ReactNode;
-  /** The Starting point card, when its flag is on; placed under Level. */
+  /** The Starting point card, placed under Level. */
   startingPoint?: React.ReactNode;
   rateLimited: boolean;
+  /** The create was refused for want of an OpenRouter key. */
+  keyRequired: boolean;
   errored: boolean;
   /**
    * The admin model picker (§5.3/D14), already assembled by the caller — it
@@ -488,12 +491,14 @@ function OnboardingForm({
   materialField,
   startingPoint,
   rateLimited,
+  keyRequired,
   errored,
   modelPicker,
   compact = false,
 }: FormProps) {
   return (
     <form className={compact ? "mt-5" : "mt-8"} onSubmit={onSubmit} noValidate>
+      {keyRequired ? <ModelKeyPrompt spacing="mb-5" /> : null}
       {rateLimited ? (
         <p
           data-testid="onboarding-ratelimit"
@@ -659,12 +664,14 @@ function FailedState({
   retrying,
   retryRateLimited,
   retryErrored,
+  retryKeyRequired,
   onEdit,
 }: {
   onRetry: () => void;
   retrying: boolean;
   retryRateLimited: boolean;
   retryErrored: boolean;
+  retryKeyRequired: boolean;
   onEdit: () => void;
 }) {
   return (
@@ -684,6 +691,7 @@ function FailedState({
         testidPrefix="onboarding"
         rateLimited={retryRateLimited}
         errored={retryErrored}
+        keyRequired={retryKeyRequired}
         rateLimitMessage="You've reached today's limit for new paths. Your topic is saved — try again tomorrow."
       />
       <button type="button" onClick={onRetry} disabled={retrying} className={`mt-6 ${PRIMARY_CTA}`}>

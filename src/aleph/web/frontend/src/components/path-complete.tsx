@@ -24,7 +24,6 @@
 
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { useFeatureFlag } from "../lib/feature-flags";
 import { prefersReducedMotion } from "../lib/motion";
 import { PRIMARY_CTA_BASE } from "./state-card";
 
@@ -260,8 +259,6 @@ export function PathCompleteCard({
   /** A simultaneous learning-day milestone supplies the single artwork. */
   showSeal?: boolean;
 }) {
-  const analystEnabled = useFeatureFlag("analyst");
-
   return (
     <section
       data-testid="lesson-completed"
@@ -308,23 +305,19 @@ export function PathCompleteCard({
               subtitle="Start another path, one level up"
             />
           </Link>
-          {/* Gated like every other analyst surface: with the flag off there is
-              no Beat to deploy, so the door is absent rather than disabled. */}
-          {analystEnabled ? (
-            <Link
-              to="/beats/new"
-              search={{ topic }}
-              data-testid="path-complete-beat"
-              className={DOOR}
-            >
-              <DoorBody
-                icon="◈"
-                iconClass="bg-iris/15 text-iris-400"
-                title="Follow it as a Beat"
-                subtitle="Weekly Briefs on what changes"
-              />
-            </Link>
-          ) : null}
+          <Link
+            to="/beats/new"
+            search={{ topic }}
+            data-testid="path-complete-beat"
+            className={DOOR}
+          >
+            <DoorBody
+              icon="◈"
+              iconClass="bg-iris/15 text-iris-400"
+              title="Follow it as a Beat"
+              subtitle="Weekly Briefs on what changes"
+            />
+          </Link>
         </div>
 
         <Link

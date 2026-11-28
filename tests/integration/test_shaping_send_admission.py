@@ -33,7 +33,6 @@ from ._shaping_send_harness import (
     OWNER,
     _body,
     _client,
-    _conversation_url,
     _json_error,
     _seed_lesson_turn,
     _seed_path,
@@ -89,69 +88,6 @@ if TYPE_CHECKING:
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.anyio
-async def test_flag_off_hides_the_send_route(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_disabled: None
-) -> None:
-    """The router-level gate covers the streamed route too.
-
-    ``404`` (never ``403``), *before* the stream opens, and with nothing written
-    — the request is otherwise entirely valid, so the gate is the only thing
-    standing between it and a turn.
-    """
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, _lessons = await _seed_path(user_id)
-
-        response = await _json_error(client, _send_url(path_id), _body())
-
-    assert response.status_code == 404, response.text
-    assert response.json()["error"]["code"] == "not_found"
-    assert await _count(Message) == 0
-    assert await _count(Conversation) == 0
-
-
-@pytest.mark.anyio
-async def test_flag_off_hides_the_conversation_routes(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_disabled: None
-) -> None:
-    """Read and clear are gated by the same router-level dependency."""
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, _lessons = await _seed_path(user_id)
-
-        read = await client.get(_conversation_url(path_id))
-        cleared = await client.delete(_conversation_url(path_id))
-
-    assert read.status_code == 404, read.text
-    assert cleared.status_code == 404, cleared.text
-    assert read.json()["error"]["code"] == "not_found"
-
-
-@pytest.mark.anyio
-async def test_the_tutor_flag_does_not_open_the_shaping_surface(
-    app: FastAPI,
-    monkeypatch: pytest.MonkeyPatch,
-    tutor_flag_enabled: None,
-    shaping_flag_disabled: None,
-) -> None:
-    """Two flags, independently thrown (epic #114): ``tutor`` on is not consent.
-
-    Both are launched and default on (AL-270, AL-370), so the independence claim
-    is now stated with both keys explicit: ``tutor`` on, ``shaping`` killed. The
-    invariant is unchanged and is exactly what a one-sided kill depends on —
-    silencing shaping must not take the in-lesson tutor down with it, and the
-    tutor being live must not resurrect shaping.
-    """
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, _lessons = await _seed_path(user_id)
-
-        response = await _json_error(client, _send_url(path_id), _body())
-
-    assert response.status_code == 404, response.text
-
-
 # --------------------------------------------------------------------------- #
 # Pre-stream validation (§5.5, §6)
 # --------------------------------------------------------------------------- #
@@ -170,7 +106,6 @@ async def test_the_tutor_flag_does_not_open_the_shaping_surface(
 async def test_a_path_that_is_not_ready_is_409(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     status: PathStatus,
 ) -> None:
     """No structure, nothing to shape (PRD §5.1) — and it is a *plain* 409.
@@ -196,7 +131,6 @@ async def test_a_path_that_is_not_ready_is_409(
 async def test_a_non_ready_path_does_not_lock_its_conversation(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
     isolated_shaping_limiter: TutorReplyLimiter,
 ) -> None:
     """The status check runs *before* the reservation is claimed (§5.5's order).
@@ -215,7 +149,7 @@ async def test_a_non_ready_path_does_not_lock_its_conversation(
 
 @pytest.mark.anyio
 async def test_another_learners_path_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Ownership failures never disclose existence (404, never 403)."""
     async with _client(app) as owner_client:
@@ -233,7 +167,7 @@ async def test_another_learners_path_is_404(
 
 @pytest.mark.anyio
 async def test_an_unknown_path_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         await _sign_in(client, monkeypatch, OWNER)
@@ -244,7 +178,7 @@ async def test_an_unknown_path_is_404(
 
 @pytest.mark.anyio
 async def test_oversize_content_is_422(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """2A's 2000-character bound, reused verbatim and enforced pre-stream."""
     async with _client(app) as client:
@@ -262,7 +196,7 @@ async def test_oversize_content_is_422(
 
 @pytest.mark.anyio
 async def test_a_lesson_id_is_not_part_of_this_contract(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Shaping is path-level: an extra ``lesson_id`` is ignored, never recorded.
 
@@ -291,7 +225,7 @@ async def test_anonymous_send_is_401(app: FastAPI) -> None:
 
 @pytest.mark.anyio
 async def test_rate_limited_send_is_429_pre_stream(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With the cap raised off its default of 0, the check runs pre-stream (§7)."""
     monkeypatch.setattr(settings, "rate_limit_shaping_messages_per_day", 1)
@@ -309,7 +243,7 @@ async def test_rate_limited_send_is_429_pre_stream(
 
 @pytest.mark.anyio
 async def test_the_shaping_cap_does_not_count_in_lesson_turns(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Separate budgets (§7): an in-lesson thread must not close the shaping rail."""
     monkeypatch.setattr(settings, "rate_limit_shaping_messages_per_day", 1)
@@ -326,7 +260,7 @@ async def test_the_shaping_cap_does_not_count_in_lesson_turns(
 @pytest.mark.anyio
 @pytest.mark.workflow("W21")
 async def test_the_tutor_cap_does_not_count_shaping_turns(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The other direction of §7's separate budgets — and 2B's one edit to 2A.
 
@@ -360,7 +294,7 @@ async def test_the_tutor_cap_does_not_count_shaping_turns(
 
 @pytest.mark.anyio
 async def test_a_second_send_while_one_is_in_flight_is_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One reply at a time per shaping conversation (D11), refused pre-stream.
 
@@ -397,7 +331,7 @@ async def test_a_second_send_while_one_is_in_flight_is_409(
 
 @pytest.mark.anyio
 async def test_an_in_flight_shaping_reply_does_not_block_the_in_lesson_rail(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Two rails, two locks (D11) — and W21: 2A's thread is not made busy here.
 
@@ -421,7 +355,7 @@ async def test_an_in_flight_shaping_reply_does_not_block_the_in_lesson_rail(
 
 @pytest.mark.anyio
 async def test_default_reply_routes_the_configured_shaper_slot(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -464,7 +398,7 @@ async def test_admin_model_override_routes_the_reply_and_persists_nothing(
 
 @pytest.mark.anyio
 async def test_non_admin_override_is_403_before_the_allowlist(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """403 first, so a non-admin never learns the allowlist's shape."""
     async with _client(app) as client:
@@ -500,7 +434,7 @@ async def test_off_allowlist_override_is_422(
 
 @pytest.mark.anyio
 async def test_the_picker_is_gated_before_the_path_status_check(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The order §6 fixes: no billed work is even considered before the picker.
 

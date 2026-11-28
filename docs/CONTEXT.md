@@ -43,7 +43,7 @@ synonym (say **path**, not "course"; **Quick check**, not "quiz question").
 | **Option** | One selectable answer choice of a Quick check; exactly one is the **correct option**. |
 | **Attempt** | A learner answering a Quick check: the option they selected (and when). The interaction/record, distinct from the question itself. |
 | **Outcome** | The result of an Attempt: **correct** or **incorrect**. Formative and non-gating — it reveals the explanation and lets the learner proceed either way. |
-| **Reasoning** | The learner's own-words "why" for their **Attempt**, written before the answer is revealed and graded by a model against the Quick check's **Grading key**: the model reports which key points it makes and which misconceptions it shows, and the app derives a grade of **solid** (every point, no misconception, correct Outcome), **partial**, or **missing** (no point). At most one follow-up question, answered once. One per Attempt, first wins. Formative only: never changes the Outcome, progress, metrics or the Learning summary. Behind the `explain_checks` flag. |
+| **Reasoning** | The learner's own-words "why" for their **Attempt**, written before the answer is revealed and graded by a model against the Quick check's **Grading key**: the model reports which key points it makes and which misconceptions it shows, and the app derives a grade of **solid** (every point, no misconception, correct Outcome), **partial**, or **missing** (no point). At most one follow-up question, answered once. One per Attempt, first wins. Formative only: never changes the Outcome, progress, metrics or the Learning summary. |
 | **Grading key** | Written with each Quick check: the 2–3 **points** a good Reasoning must make and the 1–3 **misconceptions** the wrong options encode. Hidden until the Attempt, like the correct option. Checks generated before it existed have none and ask for no Reasoning. |
 
 ## Generation
@@ -56,13 +56,13 @@ synonym (say **path**, not "course"; **Quick check**, not "quiz question").
 | **Web search** | Optional reference retrieval before generation, controlled independently by a path's `search_outline` and `search_lessons` settings. Both default to false and are fixed at creation. Outline search informs the structure; lesson search informs each newly generated or revised lesson, including prefetch. Existing content never refreshes automatically. Retrieved pages are untrusted evidence, not instructions; this feature does not promise citations or researched-content provenance. A search outage fails generation retryably; a successful search with no useful documents may proceed from model knowledge. |
 | **Teaching style** | The learner's optional free text about *how* a path's lessons are taught — "give more specific examples", "show code first". Set at path creation and editable at any time after. A lesson-generation input only (the outline never reads it), read off the path when each lesson generates, so an edit is **forward-only**: lessons generated after it follow the new style and every lesson already written, including prefetched ones, keeps the style it was written in. Distinct from **Guidance** (what the path covers, frozen at creation) and from a **Revision** (one lesson, re-taught once, through an applied Proposal). Where both reach one lesson, the Revision wins. |
 | **About you** | The learner's optional free text about themselves, set once on the **Account** and read by every outline, lesson, tutor and shaping prompt ("I'm a nurse; use clinical examples where they fit"). Like **Teaching style** it is read when each generation runs, so an edit is **forward-only**: content already written keeps its text. Where it disagrees with a path's **Guidance** or **Teaching style**, the path's own instruction wins. Never read by the analyst, so a **Brief** stays anchored to its **Sources**. |
-| **Learning summary** | One stored, dated account-level report on where the learner has got to: counted facts (lessons complete, paths, Beats) read fresh from progress, plus model-written notes per area and two or three **Suggestions**. The model sees topics, levels, lesson titles by progress, missed **Quick checks**, Beat topics and **About you** — never a Read passage or a Brief body. States: *too early* (fewer than 3 lessons complete; not an error), *none*, *generating*, *ready*, *failed*. Behind the `learning_summary` flag. |
+| **Learning summary** | One stored, dated account-level report on where the learner has got to: counted facts (lessons complete, paths, Beats) read fresh from progress, plus model-written notes per area and two or three **Suggestions**. The model sees topics, levels, lesson titles by progress, missed **Quick checks**, Beat topics and **About you** — never a Read passage or a Brief body. States: *too early* (fewer than 3 lessons complete; not an error), *none*, *generating*, *ready*, *failed*. |
 | **Suggestion** (summary) | A next path or Beat the Learning summary proposes, carrying Topic, Level and (for a path) Guidance and Teaching style. Starting one opens New path or New beat **prefilled**; nothing is created until the learner submits that form. Distinct from the tutor rail's one-tap **Suggestion** asks. |
 | **Idea** | The learner's one- or two-sentence description of what they want to learn, typed at the top of New path ("I want to understand why our Postgres queries get slow"). Input to a **Path draft** only: never stored, never a generation input of a path, and distinct from the **Topic** a draft proposes. |
 | **Path draft** | Aleph's proposal of a path's creation inputs (**Topic**, **Level**, **Guidance**, **Teaching style**) written from an **Idea** and, after an **Interview**, the learner's answers. Never persisted, and nothing is created from it: the learner's "Use this draft" only fills the New path form, which they edit and submit as usual. Distinct from a shaping **Proposal** (an edit to an existing path, applied as a Change) and from the Learning summary's **Suggestion** (a stored next path, prefilled into the same form). |
 | **Interview** | Aleph's few multiple-choice questions (2–5 a round, each with a one-line reason and an own-words answer) about a **Path draft**, answered one at a time; the answers are sent back for a redraft. Rounds accumulate answers and never repeat a question. Stateless: the client holds the answers and nothing is stored. Not a **Quick check** or **Tutor check**: nothing is right or wrong. |
-| **Starting point** | A few multiple-choice questions on a Topic, asked on New path before Build if the learner chooses "Check what you know", each with an optional own-words Why graded like a **Reasoning**. Its result marks each concept *known* (right option and a solid Why), *shaky* or *new*, and proposes a **Level** and **Guidance** lines that "Use these" copies into the form. Never stored on the path and never a generation input itself. Not a **Quick check** (no lesson, no Attempt) and not an **Interview** (answers are right or wrong). Distinct from **Level**, the self-assessed starting point it proposes a value for. Behind the `starting_point` flag. |
-| **Material** | One piece of external content a learner attaches to New path for the path to be built from: an article or docs link Aleph reads, or text they paste (a transcript, notes, an **AI summary** made in another tool, which is a map of what to learn and never a source of facts: lessons ground in the source beside it). Read once at creation and stored with the path as its **Material snapshot**. Not "source" (that is a Brief's cited document), "reference" or "attachment". Behind the `material` flag. |
+| **Starting point** | A few multiple-choice questions on a Topic, asked on New path before Build if the learner chooses "Check what you know", each with an optional own-words Why graded like a **Reasoning**. Its result marks each concept *known* (right option and a solid Why), *shaky* or *new*, and proposes a **Level** and **Guidance** lines that "Use these" copies into the form. Never stored on the path and never a generation input itself. Not a **Quick check** (no lesson, no Attempt) and not an **Interview** (answers are right or wrong). Distinct from **Level**, the self-assessed starting point it proposes a value for. |
+| **Material** | One piece of external content a learner attaches to New path for the path to be built from: an article or docs link Aleph reads, or text they paste (a transcript, notes, an **AI summary** made in another tool, which is a map of what to learn and never a source of facts: lessons ground in the source beside it). Read once at creation and stored with the path as its **Material snapshot**. Not "source" (that is a Brief's cited document), "reference" or "attachment". |
 | **Material snapshot** | A path's Material as read at creation: the text of each item, cut into numbered **sections** along breaks it already has (pages, headings, transcript timestamps). Frozen with the path; a Copy never carries it. |
 | **Material mode** | How a path uses its Material, chosen at creation: **Teach this** (the path teaches the Material and nothing more, sized to its length) or **Start from this** (the Material is the core, with prerequisites and extensions around it). |
 | **Grounding plan** | The outline's mapping from each lesson to the Material sections it teaches from. Checked against the path's own snapshot; in Teach this every lesson must name at least one section. A lesson's prompt carries exactly its mapped sections. |
@@ -70,7 +70,7 @@ synonym (say **path**, not "course"; **Quick check**, not "quiz question").
 | **Prefetch (+N)** | Generating the next *N* lessons ahead of where the learner is, to hide generation latency. |
 | **Continuity** | The rule that lesson *N+1* is generated with awareness of the content of lessons *1…N*, so the path builds on itself and never re-teaches or contradicts earlier lessons. |
 | **App-wide model** | The one OpenRouter model id (`MODEL_DEFAULT`) every generation and conversation call runs on. An admin may override it per request from `MODEL_ALLOWLIST`; nothing else selects a model. Replaced the earlier per-feature **model slots**. |
-| **Model key** | The OpenRouter key that pays for a learner's model calls: their **own** (pasted in Settings → AI key) or a **provisioned** one an operator created with a spend limit. One per learner, behind the `model_keys` flag; with the flag off, the shared operator key pays. Not an **API key** (which lets an MCP client reach Aleph). See [model-keys.md](model-keys.md). |
+| **Model key** | The OpenRouter key that pays for a learner's model calls: their **own** (pasted in Settings → AI key) or a **provisioned** one an operator created with a spend limit. One per learner, and required: there is no shared key, so without one the learner can't start AI work. Not an **API key** (which lets an MCP client reach Aleph). See [model-keys.md](model-keys.md). |
 | **Path status** | The lifecycle of a path's outline generation: *pending* → *generating* → *ready*, with *failed* (retryable) and *refused* (terminal, safety) branches (TDD §4). |
 | **Refused** | The path status when the outline agent declines an over-the-boundary topic via its structured refusal output. A first-class result with a graceful message — never conflated with *failed* (TDD D12). |
 | **Trigger + poll** | The delivery model for generated content: a POST triggers generation and returns immediately; the client polls a GET until the state resolves (TDD D5, §5.4). |
@@ -141,10 +141,7 @@ Phase 2B vocabulary — the tutor that changes the path, on instruction only. Sp
 ## The analyst (Phase 6)
 
 Phase 6 vocabulary — the second pillar, beside paths: a subject that is still moving, reported
-on as it moves. **Built and launched, behind the `analyst` flag**, which now defaults **on**
-having run the same dark-then-flip playbook as earlier flagged phases;
-`FEATURE_FLAG_DEFAULTS=analyst:off` remains the kill switch, outranking the code default with
-no deploy and reaching admins too; see the phase-boundary note at the foot of this document.
+on as it moves. **Built and launched** for every learner; see the phase-boundary note at the foot of this document.
 Spec: [Phase 6 PRD](prds/phase-6-analyst.md), [Phase 6 TDD](tdds/phase-6-analyst.md).
 
 | Term | Meaning |
@@ -161,7 +158,7 @@ Spec: [Phase 6 PRD](prds/phase-6-analyst.md), [Phase 6 TDD](tdds/phase-6-analyst
 ## Flow
 
 Flow vocabulary. A bounded run of lessons, scoped once at the door instead of choosing after every
-one — **shipped and default on** (v1.46.0); the `flow` flag remains a kill switch.
+one — **shipped** (v1.46.0).
 See the phase-boundary note at the foot of this document.
 Spec: [Flow TDD](tdds/flow.md), mock: [Flow mode](mocks/aleph-flow-mode.html).
 
@@ -221,15 +218,12 @@ phase:
 - **Tutor** in **lesson scope** — the in-lesson rail, its **Suggestions**, its **Tutor check**, one
   **Conversation** per lesson, and streamed replies. Lesson-scoped conversations replace
   Phase 2's original path-wide thread; existing lesson-chat history is not preserved.
-  The tutor surface is **shipped and launched (Phase 2)** — AL-270
-  flipped the `tutor` flag's global default on, so every learner sees it. Everything in "The
+  The tutor surface is **shipped and launched (Phase 2)**  Everything in "The
   tutor" above is built except where a row says otherwise.
 - **Shape your path, learner-initiated** — the shaping rail, Proposals, Additions, Revisions,
   Apply/Undo, Change history: **shipped and launched** ([PRD](prds/phase-2b-shape-your-path.md) ·
   [TDD](tdds/phase-2b-shape-your-path.md)). Every term in the Shaping table above is
-  implemented, and AL-370 flipped the `shaping` flag's global default on, so the surface is
-  live for every learner rather than admins alone. Both flags remain registered as kill
-  switches ([deploy.md](deploy.md#launching-a-flagged-phase-al-270--al-370)). "2B" names this
+  implemented and live for every learner. "2B" names this
   slice, by owner re-scope — not the Q&A slice below.
 - **Path scope** / scope switching / lesson citations as links / the **Shaky** badge on a lesson with
   missed Quick checks — the in-path *Q&A* tutor (**a later slice, sequenced against usage**;
@@ -244,11 +238,7 @@ phase:
   Proposal/Apply machinery.
 - **Beat** / **Brief** / **Source** / **Cadence** / **Anchor day** / **Brief continuity** /
   **Skipped** — the analyst (**Phase 6**), defined in The analyst section above: **shipped and
-  launched** ([PRD](prds/phase-6-analyst.md), [TDD](tdds/phase-6-analyst.md)), gated by
-  `FeatureFlag.ANALYST`, which now defaults **on** after the dark-then-flip playbook
-  ([deploy.md](deploy.md#launching-a-flagged-phase-al-270--al-370)).
-  `FEATURE_FLAG_DEFAULTS=analyst:off` is the kill switch — it outranks the code default with no
-  deploy and reaches admins too. No dedicated Nocturne mock, on the Phase 5 precedent (TDD §8) —
+  launched** ([PRD](prds/phase-6-analyst.md), [TDD](tdds/phase-6-analyst.md)). No dedicated Nocturne mock, on the Phase 5 precedent (TDD §8) —
   the surfaces are specified against the existing tokens directly. A Brief's period genuinely is
   *since the last Brief* rather than a calendar slot,
   and **Skipped** genuinely is a first-class outcome (a `briefs` row with `kind = 'skipped'`,
@@ -263,13 +253,7 @@ phase:
   shipped early, see the streaks PRD** ([PRD](prds/phase-5-streaks.md) ·
   [TDD](tdds/phase-5-streaks.md)), the same pull-forward move Phase 2B was.
   **Daily streak**, **Path streak**, **Active day** and **Best streak** above
-  are built and **launched** — the `streaks` flag defaults on, having run the
-  same dark-then-flip playbook as `tutor`/`shaping`, and stays registered as a
-  kill switch.
-- **Flow** / **Flow length** / **Flow scope** — the Flow section above: **built,
-  shipped and default on** ([TDD](tdds/flow.md)). Unlike every flag above,
-  Flow is **100% client-side** — no table, no route, no migration, gated purely
-  in the client by `useFeatureFlag("flow")` rather than a router `404` — so the
-  code default is now `FLAG_DEFAULTS[FeatureFlag.FLOW] = True` (#262).
-  `FEATURE_FLAG_DEFAULTS=flow:off` outranks the code and admin defaults;
-  an explicit per-user override still wins.
+  are built and **launched** 
+- **Flow** / **Flow length** / **Flow scope** — the Flow section above: **built and
+  shipped** ([TDD](tdds/flow.md)). Flow is **100% client-side**: no table, no route, no
+  migration.

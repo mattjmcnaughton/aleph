@@ -13,7 +13,12 @@ import {
   resetApiKeys,
 } from "../mocks/api-keys";
 import { configureBeats, resetBeats, seedBeat } from "../mocks/beats";
-import { PROVISIONED_KEY, configureModelKey, resetModelKey } from "../mocks/model-key";
+import {
+  PROVISIONED_KEY,
+  configureModelKey,
+  modelKeyRequiredResponse,
+  resetModelKey,
+} from "../mocks/model-key";
 import { EXAMPLE_IDEA, EXAMPLE_QUESTIONS, configurePathDrafts } from "../mocks/path-drafts";
 import { configurePaths, resetPaths } from "../mocks/paths";
 import { configureProgress, zeroActivity } from "../mocks/progress";
@@ -23,11 +28,12 @@ import {
   FAILED_LESSON_ID,
   GENERATING_LESSON_ID,
   IDS,
-  WORLD_TODAY,
-  seedFailedLesson,
-  seedGeneratingLesson,
   PARTIAL_REASONING,
   SOLID_REASONING,
+  WORLD_TODAY,
+  noModelKeyWorldSession,
+  seedFailedLesson,
+  seedGeneratingLesson,
   seedPathEdgeStates,
   seedReasoningLesson,
   seedVisualLesson,
@@ -131,6 +137,40 @@ export const NewPath: Story = {
   args: { url: "/new" },
   play: async ({ canvasElement }) => {
     await fillTheFormMyself(within(canvasElement));
+  },
+};
+
+// --- No AI key yet (docs/model-keys.md) ---------------------------------------
+//
+// Aleph's AI runs only on the learner's own OpenRouter key. Without one, the
+// prompt stands under the header on every screen, and replaces the generic
+// failure wherever an AI action is refused (`409 model_key_required`).
+
+export const HomeNoKey: Story = {
+  name: "Home — no AI key yet",
+  args: { url: "/" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(noModelKeyWorldSession));
+  },
+};
+
+export const NewPathKeyRequired: Story = {
+  name: "New path — refused, no AI key",
+  args: { url: "/new" },
+  beforeEach: ({ msw }) => {
+    msw.use(
+      sessionHandler(noModelKeyWorldSession),
+      http.post(`${API_V1_BASE}/paths`, () => modelKeyRequiredResponse()),
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fillTheFormMyself(canvas);
+    const topic = await canvas.findByRole("textbox", { name: /topic/i });
+    await userEvent.click(topic);
+    await userEvent.paste("Rust ownership");
+    await userEvent.click(canvas.getByRole("button", { name: /build my path/i }));
+    await expect(await canvas.findByTestId("model-key-required")).toBeVisible();
   },
 };
 
@@ -526,20 +566,10 @@ export const NotificationSettings: Story = {
   },
 };
 
-const apiKeysSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: {
-    ...(worldSession.user as AuthUser),
-    feature_flags: { ...(worldSession.user as AuthUser).feature_flags, mcp: true },
-  },
-};
-
 export const ApiKeys: Story = {
   name: "Settings — API keys",
   args: { url: "/settings/api-keys" },
-  beforeEach: ({ msw }) => {
-    msw.use(sessionHandler(apiKeysSession));
+  beforeEach: () => {
     resetApiKeys();
     configureApiKeys(
       [
@@ -571,18 +601,8 @@ export const ApiKeys: Story = {
 export const ApiKeysEmpty: Story = {
   name: "Settings — API keys, none yet",
   args: { url: "/settings/api-keys" },
-  beforeEach: ({ msw }) => {
+  beforeEach: () => {
     resetApiKeys();
-    msw.use(sessionHandler(apiKeysSession));
-  },
-};
-
-const modelKeySession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: {
-    ...(worldSession.user as AuthUser),
-    feature_flags: { ...(worldSession.user as AuthUser).feature_flags, model_keys: true },
   },
 };
 
@@ -591,34 +611,51 @@ export const ModelKeyNone: Story = {
   args: { url: "/settings/model-key" },
   beforeEach: ({ msw }) => {
     resetModelKey();
-    msw.use(sessionHandler(modelKeySession));
+    msw.use(sessionHandler(noModelKeyWorldSession));
   },
 };
 
 export const ModelKeyOwn: Story = {
   name: "Settings — AI key, own key",
   args: { url: "/settings/model-key" },
-  beforeEach: ({ msw }) => {
-    configureModelKey({ source: "own", hint: "7f3a", limit_usd: null, limit_reset: null });
-    msw.use(sessionHandler(modelKeySession));
+  beforeEach: () => {
+    configureModelKey({
+      available: true,
+      source: "own",
+      hint: "7f3a",
+      limit_usd: null,
+      limit_reset: null,
+    });
   },
 };
 
 export const ModelKeyProvisioned: Story = {
   name: "Settings — AI key, provided with a limit",
   args: { url: "/settings/model-key" },
-  beforeEach: ({ msw }) => {
+  beforeEach: () => {
     configureModelKey(PROVISIONED_KEY);
-    msw.use(sessionHandler(modelKeySession));
+  },
+};
+
+export const ModelKeyUnavailable: Story = {
+  name: "Settings — AI key, not available yet",
+  args: { url: "/settings/model-key" },
+  beforeEach: () => {
+    configureModelKey({
+      available: false,
+      source: null,
+      hint: null,
+      limit_usd: null,
+      limit_reset: null,
+    });
   },
 };
 
 export const ConnectApp: Story = {
   name: "Connect an app — consent",
   args: { url: "/connect" },
-  beforeEach: ({ msw }) => {
+  beforeEach: () => {
     resetApiKeys();
-    msw.use(sessionHandler(apiKeysSession));
     configureConsent(EXAMPLE_CONSENT);
   },
 };
@@ -626,9 +663,8 @@ export const ConnectApp: Story = {
 export const ConnectAppRefused: Story = {
   name: "Connect an app — refused request",
   args: { url: "/connect?error=invalid_redirect" },
-  beforeEach: ({ msw }) => {
+  beforeEach: () => {
     resetApiKeys();
-    msw.use(sessionHandler(apiKeysSession));
   },
 };
 
@@ -640,13 +676,6 @@ const summarySession: AuthSession = {
   user: {
     ...learnerUser,
     display_name: "Matt McNaughton",
-    feature_flags: {
-      tutor: true,
-      streaks: true,
-      analyst: true,
-      flow: true,
-      learning_summary: true,
-    },
   },
 };
 

@@ -31,8 +31,8 @@ from aleph.domains.public_profiles import (
 )
 from aleph.dtos.auth import SessionDTO, UserDTO
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
+from aleph.services import model_keys
 from aleph.services.auth import AccessNotGrantedError, AuthService
-from aleph.services.feature_flags import FeatureFlagService
 
 router = APIRouter(tags=["auth"])
 logger = structlog.get_logger()
@@ -155,15 +155,10 @@ async def get_auth_session(
     it signed-out to decide whether to render the login gate, so it must never
     ``401``. Admins receive the model-picker allowlist; everyone else gets ``[]``.
 
-    This is also the **only** feature-flag delivery surface (AL-203): the
-    learner's resolved map rides the payload the SPA already fetches on every
-    load, so ``useFeatureFlag`` can gate a surface with no second request and
-    regular learners never touch the admin flag routes.
-
     A native client calls it with its bearer token: the same payload for the
     same account, and an invalid token is ``401`` (it never reads as signed out).
     """
-    # Carries email and flags: never stored by any cache (Public profiles §4).
+    # Carries email: never stored by any cache (Public profiles §4).
     response.headers["Cache-Control"] = "private, no-store"
     if user is None:
         return SessionDTO(authenticated=False, provider=settings.oidc_provider)
@@ -180,6 +175,6 @@ async def get_auth_session(
             is_admin=admin,
             model_allowlist=list(settings.allowlist_ids) if admin else [],
             report_bug=can_report_bug(user, settings),
-            feature_flags=await FeatureFlagService(session).resolve_for_user(user),
+            has_model_key=await model_keys.has_usable_key(session, user.id),
         ),
     )

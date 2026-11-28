@@ -19,7 +19,7 @@ import pytest
 
 from aleph import db
 from aleph.config import settings
-from aleph.models import Conversation, Message, Path
+from aleph.models import Message, Path
 from aleph.services.stub_model import build_stub_model
 
 from ._tutor_send_harness import (
@@ -57,28 +57,6 @@ if TYPE_CHECKING:
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.anyio
-async def test_flag_off_hides_the_send_route(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_disabled: None
-) -> None:
-    """The inherited router-level gate covers the send endpoint too.
-
-    ``404`` (never ``403``), *before* the stream opens, and with nothing written
-    — the request is otherwise entirely valid, so the gate is the only thing
-    standing between it and a turn.
-    """
-    async with _client(app) as client:
-        user_id = await _sign_in(client, monkeypatch, OWNER)
-        path_id, lesson_id = await _seed_path(user_id)
-
-        response = await _json_error(client, _send_url(path_id), _body(lesson_id))
-
-    assert response.status_code == 404, response.text
-    assert response.json()["error"]["code"] == "not_found"
-    assert await _count(Message) == 0
-    assert await _count(Conversation) == 0
-
-
 # --------------------------------------------------------------------------- #
 # Pre-stream validation (§6)
 # --------------------------------------------------------------------------- #
@@ -86,7 +64,7 @@ async def test_flag_off_hides_the_send_route(
 
 @pytest.mark.anyio
 async def test_ungenerated_lesson_is_409(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Lesson scope is empty until a Read passage exists — nothing to ground on."""
     async with _client(app) as client:
@@ -102,7 +80,7 @@ async def test_ungenerated_lesson_is_409(
 
 @pytest.mark.anyio
 async def test_another_paths_lesson_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A real lesson that is not on *this* path is not addressable here."""
     async with _client(app) as client:
@@ -118,7 +96,7 @@ async def test_another_paths_lesson_is_404(
 
 @pytest.mark.anyio
 async def test_another_learners_path_is_404(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Ownership failures never disclose existence (404, never 403)."""
     async with _client(app) as owner_client:
@@ -136,7 +114,7 @@ async def test_another_learners_path_is_404(
 
 @pytest.mark.anyio
 async def test_oversize_content_is_422(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The 2000-character DTO bound is enforced before the stream opens."""
     async with _client(app) as client:
@@ -163,7 +141,7 @@ async def test_anonymous_send_is_401(app: FastAPI) -> None:
 
 @pytest.mark.anyio
 async def test_rate_limited_send_is_429_pre_stream(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With the cap raised off its default, the check runs before the stream."""
     monkeypatch.setattr(settings, "rate_limit_tutor_messages_per_day", 1)
@@ -215,7 +193,7 @@ async def test_admin_model_override_routes_the_reply_and_persists_nothing(
 
 @pytest.mark.anyio
 async def test_default_reply_routes_the_configured_tutor_slot(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with _client(app) as client:
         user_id = await _sign_in(client, monkeypatch, OWNER)
@@ -230,7 +208,7 @@ async def test_default_reply_routes_the_configured_tutor_slot(
 
 @pytest.mark.anyio
 async def test_non_admin_override_is_403_before_the_allowlist(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tutor_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """403 first, so a non-admin never learns the allowlist's shape."""
     async with _client(app) as client:

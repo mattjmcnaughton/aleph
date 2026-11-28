@@ -102,7 +102,7 @@ from aleph.services.material import (
     paper_digest_inputs,
     paper_plan,
 )
-from aleph.services.model_keys import resolve_for_user
+from aleph.services.model_keys import has_usable_key, resolve_for_user
 from aleph.services.notifications import NotificationService, notification_service
 from aleph.services.openrouter import resolve_model
 from aleph.services.retrieval import (
@@ -506,6 +506,8 @@ class GenerationOrchestrator:
         * ``PathOutline`` output → units/lessons inserted (``ungenerated``),
           ``paths.status = ready``, prefetch kicked
         """
+        if not await self._owner_has_key(path_id):
+            return
         # Acquire the concurrency permit BEFORE the claim (§5.4): the permit spans
         # the claim + model call, so an outline never commits ``generating`` and
         # then waits unbounded on the semaphore — which, under a spike, would let a
@@ -888,6 +890,8 @@ class GenerationOrchestrator:
         under interleaved polls: exactly one worker generates each lesson, in
         order (the ordering invariant, by construction).
         """
+        if not await self._owner_has_key(path_id):
+            return
         while True:
             target = await self._next_target(path_id, through_position)
             if target is None:
@@ -1444,6 +1448,21 @@ class GenerationOrchestrator:
         path_id = await self._path_of_lesson(lesson_id)
         if path_id is not None:
             self._spawn(self.ensure_prefetch_window(path_id))
+
+    async def _owner_has_key(self, path_id: uuid.UUID) -> bool:
+        """Whether the path's owner has a key to generate with (docs/model-keys.md).
+
+        Checked **before** any claim: without a key nothing is claimed, so the
+        work stays pending (no ``failed`` row, no reconciler loop) until the
+        learner adds one. An injected resolver bills nobody and needs no key.
+        """
+        if self._resolve_model is not resolve_model:
+            return True
+        async with self._session_factory() as session:
+            path = await self._paths(session).get(path_id)
+            if path is None:
+                return True  # gone; the claim below no-ops on its own
+            return await has_usable_key(session, path.user_id, self._config)
 
     async def resume_path(self, path_id: uuid.UUID) -> None:
         """The full idempotent resume a poll/reconciler triggers: outline + prefetch.

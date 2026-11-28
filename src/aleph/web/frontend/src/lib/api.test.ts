@@ -306,31 +306,21 @@ describe("the beats query keys", () => {
 });
 
 describe("beatsListQueryOptions", () => {
-  it("[AL-530] skipToken when the analyst flag is off — no flag, no request", () => {
-    const options = beatsListQueryOptions(false);
-    expect(options.queryFn).toBe(skipToken);
-    expect(options.queryKey).toEqual(["beats"]);
-  });
-
-  it("a real fetcher when enabled", () => {
-    const options = beatsListQueryOptions(true);
+  it("a real fetcher, keyed on the list key", () => {
+    const options = beatsListQueryOptions();
     expect(options.queryFn).not.toBe(skipToken);
+    expect(options.queryKey).toEqual(["beats"]);
   });
 });
 
 describe("beatQueryOptions", () => {
-  it("[AL-530] skipToken when the analyst flag is off, even with a real id", () => {
-    const options = beatQueryOptions("b1", false);
-    expect(options.queryFn).toBe(skipToken);
-  });
-
   it("skipToken when id is null (no Beat created yet — routes/beats.new.tsx)", () => {
-    const options = beatQueryOptions(null, true);
+    const options = beatQueryOptions(null);
     expect(options.queryFn).toBe(skipToken);
   });
 
-  it("a real fetcher, keyed on the id, when both an id and the flag are present", () => {
-    const options = beatQueryOptions("b1", true);
+  it("a real fetcher, keyed on the id, when an id is present", () => {
+    const options = beatQueryOptions("b1");
     expect(options.queryFn).not.toBe(skipToken);
     expect(options.queryKey).toEqual(["beats", "b1"]);
   });
@@ -355,11 +345,11 @@ describe("Beats & Briefs: tz_offset_minutes rides on every call (FIX 1)", () => 
 
   it("the beatsListQueryOptions fetcher sends the client's offset (getBeat via listBeats)", async () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-120);
-    const options = beatsListQueryOptions(true);
+    const options = beatsListQueryOptions();
     expect(options.queryFn).not.toBe(skipToken);
 
     // @ts-expect-error queryOptions types its queryFn generically; this file
-    // knows it is a concrete `() => Promise<BeatList>` when enabled.
+    // knows it is a concrete `() => Promise<BeatList>`.
     await options.queryFn();
 
     expect(beatsListReceivedOffsets()).toEqual([-120]);
@@ -368,7 +358,7 @@ describe("Beats & Briefs: tz_offset_minutes rides on every call (FIX 1)", () => 
   it("the beatQueryOptions fetcher sends the client's offset (getBeat)", async () => {
     seedBeat({ id: "beat-offset", topic: "EU AI regulation", level: "some_experience" });
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-120);
-    const options = beatQueryOptions("beat-offset", true);
+    const options = beatQueryOptions("beat-offset");
     expect(options.queryFn).not.toBe(skipToken);
 
     // @ts-expect-error same as above — concrete `() => Promise<BeatDetail>`.
@@ -392,8 +382,8 @@ describe("Beats & Briefs: tz_offset_minutes rides on every call (FIX 1)", () => 
   });
 
   it('never rides in the cache key — TDD §7 fixes it as ["beats"] / ["beats", id]', () => {
-    expect(beatsListQueryOptions(true).queryKey).toEqual(["beats"]);
-    expect(beatQueryOptions("beat-offset", true).queryKey).toEqual(["beats", "beat-offset"]);
+    expect(beatsListQueryOptions().queryKey).toEqual(["beats"]);
+    expect(beatQueryOptions("beat-offset").queryKey).toEqual(["beats", "beat-offset"]);
   });
 });
 
@@ -513,24 +503,19 @@ describe("progressSummaryQueryOptions", () => {
   it("[TDD §8/§15] reads the offset from exactly one `getTimezoneOffset()` call", () => {
     const spy = vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-120);
 
-    const options = progressSummaryQueryOptions(true);
+    const options = progressSummaryQueryOptions();
 
     expect(spy).toHaveBeenCalledTimes(1);
     expect(options.queryKey).toEqual(["progress", "summary", -120]);
   });
 
-  it("skipToken when disabled — no flag, no request (TDD §8)", () => {
-    const options = progressSummaryQueryOptions(false);
-    expect(options.queryFn).toBe(skipToken);
-  });
-
-  it("a real fetcher when enabled, sending that same offset on the wire", async () => {
+  it("a real fetcher, sending that same offset on the wire", async () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-120);
-    const options = progressSummaryQueryOptions(true);
+    const options = progressSummaryQueryOptions();
     expect(options.queryFn).not.toBe(skipToken);
 
     // @ts-expect-error queryOptions types its queryFn generically; this file
-    // knows it is a concrete `() => Promise<ProgressSummary>` when enabled.
+    // knows it is a concrete `() => Promise<ProgressSummary>`.
     await options.queryFn();
 
     expect(progressRequestCount()).toBe(1);

@@ -119,8 +119,9 @@ uv run alembic upgrade head   # migrations
 just dev                      # backend on :8000 and the frontend dev server
 ```
 
-Real generation needs `OPENROUTER_API_KEY` in `.env`; without it, set
-`MODEL_DEFAULT=stub` for deterministic offline content. See
+Real generation runs on your own OpenRouter key: set `MODEL_KEY_ENCRYPTION_KEY`
+in `.env` and save the key in Settings → AI key ([docs/model-keys.md](docs/model-keys.md)).
+Without one, set `MODEL_DEFAULT=stub` for deterministic offline content. See
 [docs/development.md](docs/development.md) for the full setup and debugging.
 
 ### Checks

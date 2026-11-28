@@ -51,8 +51,7 @@ const defaultConfig: ProgressConfig = {
 };
 
 let config: ProgressConfig = { ...defaultConfig };
-/** How many `GET /progress/summary` requests the fake has served — 0 proves a
- *  flag-off surface never fetched at all (`skipToken`, TDD §8). */
+/** How many `GET /progress/summary` requests the fake has served. */
 let requests = 0;
 /** Every `tz_offset_minutes` the fake received, in call order. */
 const receivedOffsets: number[] = [];

@@ -1,23 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
 import { EXAMPLE_CONSENT, configureConsent } from "../mocks/api-keys";
-import { learnerUser } from "../mocks/handlers";
-import { server } from "../mocks/server";
 import { navigation } from "../routes/connect";
 import { App } from "./app";
 
 // /connect: the consent step of the MCP OAuth flow, through the real router.
-
-function signedIn() {
-  const value: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { mcp: true } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(value)));
-}
 
 function goto(url: string) {
   window.history.pushState({}, "", url);
@@ -28,7 +15,6 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("Connect an app", () => {
   it("names the app and where it returns, then sends the browser back with a code", async () => {
-    signedIn();
     configureConsent(EXAMPLE_CONSENT);
     const leave = vi.spyOn(navigation, "leave").mockImplementation(() => {});
     goto("/connect");
@@ -44,7 +30,6 @@ describe("Connect an app", () => {
   });
 
   it("returns access_denied on Cancel", async () => {
-    signedIn();
     configureConsent({ ...EXAMPLE_CONSENT, loopback_only: false });
     const leave = vi.spyOn(navigation, "leave").mockImplementation(() => {});
     goto("/connect");
@@ -56,13 +41,11 @@ describe("Connect an app", () => {
   });
 
   it("says so when no request is waiting, or the app's request was refused", async () => {
-    signedIn();
     goto("/connect");
     expect(await screen.findByRole("heading", { name: "No app is waiting" })).toBeVisible();
   });
 
   it("explains a refused request without contacting the app", async () => {
-    signedIn();
     goto("/connect?error=invalid_redirect");
     expect(await screen.findByTestId("connect-error")).toHaveTextContent("hasn't listed");
   });

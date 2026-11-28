@@ -89,7 +89,7 @@ export function conversationQueryKey(lessonId: string): readonly ["tutor", "conv
 /**
  * THE conversation query — key + fetcher paired in one place (the house rule
  * from `sessionQueryOptions`). Pass `null` when the rail's entry point is not
- * rendered (flag off, or a lesson with no generated content): the query idles on
+ * rendered (a lesson with no generated content): the query idles on
  * `skipToken` and the gated surface costs no request at all.
  */
 export function conversationQueryOptions(lessonId: string | null) {

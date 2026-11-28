@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   Link,
   Outlet,
@@ -8,6 +9,7 @@ import {
 import { useEffect } from "react";
 import type { RouterContext } from "../app/app";
 import { AppHeader } from "../components/app-header";
+import { ModelKeyPrompt } from "../components/model-key-prompt";
 import { PublicHeader, useSignedIn } from "../components/public-profile";
 import { PushLifecycle } from "../components/push-lifecycle";
 import { LOGIN_PATH, ROOT_PATH, authRedirect, sessionQueryOptions } from "../lib/auth";
@@ -65,10 +67,24 @@ function RootLayout() {
   // marks) is re-pinned after iOS's keyboard leaves — see `lib/keyboard.ts`.
   useRepinAfterKeyboard();
 
+  // No OpenRouter key, no AI (docs/model-keys.md): say so once, under the
+  // header, on every signed-in screen except the one where the key is added.
+  // Reads the cached session (the `lib/auth.ts` house rule).
+  const session = useQuery(sessionQueryOptions);
+  const needsModelKey =
+    session.data?.authenticated === true &&
+    session.data.user.has_model_key === false &&
+    pathname !== "/settings/model-key";
+
   return (
     <div className="min-h-screen bg-night text-porcelain">
       {showChrome ? publicPage && !signedIn ? <PublicHeader /> : <AppHeader /> : null}
       {showChrome && !publicPage ? <PushLifecycle /> : null}
+      {showChrome && !publicPage && needsModelKey ? (
+        <div className="mx-auto w-full max-w-[560px] px-5 lg:max-w-[1040px] lg:px-10">
+          <ModelKeyPrompt testid="model-key-notice" alert={false} />
+        </div>
+      ) : null}
       <Outlet />
     </div>
   );

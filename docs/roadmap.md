@@ -248,12 +248,8 @@ for the rest of this phase.
 ## Phase 6 — The analyst
 
 > ✅ **Status:** shipped and **launched** (epic #163's full first-slice build)
-> — the `analyst` flag now defaults **on** in `FLAG_DEFAULTS`, the fifth flag
-> to run the dark-then-flip playbook `tutor`/`shaping`/`streaks`/`flashcards`
-> all ran
-> ([deploy.md](deploy.md#launching-a-flagged-phase-al-270--al-370)), and
-> `FEATURE_FLAG_DEFAULTS=analyst:off` stays the kill switch, reaching admins
-> too with no deploy. **The flip landed ahead of**
+> — on for every learner (feature flags were removed on 2026-11-28).
+> **The launch landed ahead of**
 > [AL-570](https://github.com/mattjmcnaughton/aleph/issues/180)'s
 > ship-verification gates, which remain outstanding: both guardrail reads
 > (`cost_per_read_brief.sql`, `brief_wait_tolerance.sql`, numbers recorded on
@@ -305,10 +301,8 @@ one. The PRD's historical suggestion of drafting flashcards from Briefs is retir
 
 ## Flow
 
-> **Status:** ✅ shipped and default on (v1.46.0, #262).
-> `FEATURE_FLAG_DEFAULTS=flow:off` remains the kill switch. Unlike the flags above,
-> Flow is **100% client-side**: no table, no route, no migration; the flag is a
-> plain client check rather than a router `404`.
+> **Status:** ✅ shipped (v1.46.0, #262).
+> Flow is **100% client-side**: no table, no route, no migration.
 > 📄 **Full spec:** [Flow TDD](tdds/flow.md), mock: [Flow mode](mocks/aleph-flow-mode.html)
 
 Today every finished lesson ends in a choice — next lesson, back to the path,

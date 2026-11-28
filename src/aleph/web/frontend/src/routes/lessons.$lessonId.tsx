@@ -1,27 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  type LessonDetail,
-  type Milestone,
-  type PathDetail,
-  type PathLesson,
-  type PathList,
-  PATHS_QUERY_PREFIX,
-  PROGRESS_QUERY_PREFIX,
-  type ProgressSummary,
-  answerReasoningFollowUp,
-  attemptLesson,
-  completeLesson,
-  generateLesson,
-  isLessonViewTerminal,
-  isNotFound,
-  lessonQueryKey,
-  lessonQueryOptions,
-  pathQueryOptions,
-  pathsListQueryOptions,
-  progressSummaryQueryOptions,
-} from "../lib/api";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { FlowAdvanceCard } from "../components/flow/flow-advance-card";
 import { FlowBar } from "../components/flow/flow-bar";
@@ -43,6 +22,28 @@ import {
 import { TutorMark, TutorRail } from "../components/tutor/tutor-rail";
 import { useTutorRail } from "../components/tutor/use-tutor-rail";
 import { Workspace } from "../components/workspace";
+import {
+  type LessonDetail,
+  type Milestone,
+  PATHS_QUERY_PREFIX,
+  PROGRESS_QUERY_PREFIX,
+  type PathDetail,
+  type PathLesson,
+  type PathList,
+  type ProgressSummary,
+  answerReasoningFollowUp,
+  attemptLesson,
+  completeLesson,
+  generateLesson,
+  isLessonViewTerminal,
+  isModelKeyRequired,
+  isNotFound,
+  lessonQueryKey,
+  lessonQueryOptions,
+  pathQueryOptions,
+  pathsListQueryOptions,
+  progressSummaryQueryOptions,
+} from "../lib/api";
 import {
   type FlowCompletion,
   type FlowRecord,
@@ -122,10 +123,9 @@ function LessonContent({ lessonId }: { lessonId: string }) {
   // it from a refetch, cache snapshot, or a reopened completed lesson.
   const [milestones, setMilestones] = useState<Milestone[]>([]);
 
-  // Flow (flow TDD §5.3/§5.4): the live record, or null. `readFlow`/`useFlow`
-  // don't care whether `useFeatureFlag("flow")` is on — the flag only gates
-  // the *entry points* that can ever create a record (the door, the setup
-  // sheet); once one exists it is driven by its own presence, here.
+  // Flow (flow TDD §5.3/§5.4): the live record, or null. Only the entry
+  // points (the door, the setup sheet) ever create a record; once one exists
+  // it is driven by its own presence, here.
   const flow = useFlow();
   // This lesson is on the flow's track — either it is where the flow is
   // headed right now, or the flow already logged a completion for it (the
@@ -235,12 +235,10 @@ function LessonContent({ lessonId }: { lessonId: string }) {
 
   // Streaks D10: the same key `routes/index.tsx` reads through
   // `progressSummaryQueryOptions`, obtained here only for its `.queryKey` —
-  // never a second `getTimezoneOffset()` call site (TDD §8/§15). `true` is
-  // arbitrary: the key depends only on the offset, never on whether *this*
-  // learner has the flag on, and a flag-off/never-visited-home cache simply
-  // has no entry at this key yet — exactly the "cold cache" case the patch
-  // below has to no-op on.
-  const progressSummaryKey = progressSummaryQueryOptions(true).queryKey;
+  // never a second `getTimezoneOffset()` call site (TDD §8/§15). A
+  // never-visited-home cache simply has no entry at this key yet — exactly the
+  // "cold cache" case the patch below has to no-op on.
+  const progressSummaryKey = progressSummaryQueryOptions().queryKey;
 
   const attemptMutation = useMutation({
     mutationFn: ({ id, index, reasoning }: { id: string; index: number; reasoning?: string }) =>
@@ -295,7 +293,7 @@ function LessonContent({ lessonId }: { lessonId: string }) {
       // Streaks D10: the day's first completion moves the number in this
       // interaction, not a round trip later (PRD §3's "Day 6 🔥" beat fires
       // off this optimistic value). `old` is `undefined` on a cold cache
-      // (flag off, or home never visited) — the updater returns it unchanged
+      // (home never visited) — the updater returns it unchanged
       // rather than fabricating a payload nobody fetched. `completed_today >
       // 0` makes a *second* completion today a no-op too: the streak is a day
       // counter, not a lesson counter (PRD §3), so nothing here should move
@@ -414,10 +412,9 @@ function LessonContent({ lessonId }: { lessonId: string }) {
       ? (lessonAtPosition(readyPathDetail, detail.position_in_path + 1) ?? null)
       : null;
 
-  // The tutor rail (AL-230). Gated twice — `useFeatureFlag("tutor")` inside the
-  // hook, and a lesson with generated content here — because lesson scope is
-  // empty without a Read passage to ground on. Neither gate renders a disabled
-  // affordance: there is no mark and no rail at all.
+  // The tutor rail (AL-230). Gated on a lesson with generated content, because
+  // lesson scope is empty without a Read passage to ground on. The gate never
+  // renders a disabled affordance: there is no mark and no rail at all.
   const tutor = useTutorRail({
     pathId: detail?.path_id ?? null,
     lessonId,
@@ -506,6 +503,7 @@ function LessonContent({ lessonId }: { lessonId: string }) {
           retrying={generate.retrying}
           retryRateLimited={generate.rateLimited}
           retryErrored={generate.errored}
+          retryKeyRequired={generate.keyRequired}
         />
       ) : detail.generation_state !== "generated" ? (
         stalled ? (
@@ -520,10 +518,13 @@ function LessonContent({ lessonId }: { lessonId: string }) {
             attemptMutation.mutate({ id: detail.id, index, reasoning })
           }
           attempting={attemptMutation.isPending}
-          attemptErrored={attemptMutation.isError}
+          attemptErrored={attemptMutation.isError && !isModelKeyRequired(attemptMutation.error)}
           onFollowUp={(answer) => followUpMutation.mutate({ id: detail.id, answer })}
           answeringFollowUp={followUpMutation.isPending}
-          followUpErrored={followUpMutation.isError}
+          followUpErrored={followUpMutation.isError && !isModelKeyRequired(followUpMutation.error)}
+          keyRequired={
+            isModelKeyRequired(attemptMutation.error) || isModelKeyRequired(followUpMutation.error)
+          }
           onComplete={() => completeMutation.mutate(detail.id)}
           completing={completeMutation.isPending}
           completeErrored={completeMutation.isError}
@@ -722,6 +723,7 @@ function ReadyLesson({
   onFollowUp,
   answeringFollowUp,
   followUpErrored,
+  keyRequired,
   onComplete,
   completing,
   completeErrored,
@@ -744,6 +746,7 @@ function ReadyLesson({
   onFollowUp: (answer: string) => void;
   answeringFollowUp: boolean;
   followUpErrored: boolean;
+  keyRequired: boolean;
   onComplete: () => void;
   completing: boolean;
   completeErrored: boolean;
@@ -797,6 +800,7 @@ function ReadyLesson({
           onFollowUp={onFollowUp}
           answeringFollowUp={answeringFollowUp}
           followUpErrored={followUpErrored}
+          keyRequired={keyRequired}
         />
       ) : null}
 
@@ -1009,12 +1013,14 @@ function FailedState({
   retrying,
   retryRateLimited,
   retryErrored,
+  retryKeyRequired,
 }: {
   message?: string;
   onRetry: () => void;
   retrying: boolean;
   retryRateLimited: boolean;
   retryErrored: boolean;
+  retryKeyRequired: boolean;
 }) {
   return (
     <StateCard testid="lesson-failed" variant="error" dataVariant="error" ariaLive="assertive">
@@ -1026,6 +1032,7 @@ function FailedState({
         testidPrefix="lesson"
         rateLimited={retryRateLimited}
         errored={retryErrored}
+        keyRequired={retryKeyRequired}
         rateLimitMessage="You've reached today's limit for lesson generation. Try again tomorrow."
       />
       <button

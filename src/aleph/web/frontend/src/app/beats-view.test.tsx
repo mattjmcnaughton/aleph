@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession } from "../lib/api";
+import { API_V1_BASE } from "../lib/api";
 import {
   FAILED_BEAT_TOPIC_SENTINEL,
   REFUSED_BEAT_TOPIC_SENTINEL,
@@ -10,7 +10,6 @@ import {
   seedBeat,
   seedBrief,
 } from "../mocks/beats";
-import { learnerUser } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { App } from "./app";
 
@@ -23,18 +22,7 @@ import { App } from "./app";
 // with `vi.useFakeTimers()`, so those tests drive time explicitly and read
 // the DOM synchronously in between).
 
-const analystSession: AuthSession = {
-  authenticated: true,
-  provider: "keycloak",
-  user: { ...learnerUser, feature_flags: { analyst: true } },
-};
-
-function useAnalystSession(): void {
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(analystSession)));
-}
-
 async function gotoBeat(beatId: string) {
-  useAnalystSession();
   window.history.pushState({}, "", `/beats/${beatId}`);
   render(<App />);
   return screen.findByTestId("standing-orders");
@@ -169,21 +157,6 @@ describe("Beat view — /beats/$beatId", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/"));
     expect(screen.queryByText("Delete this Beat")).toBeNull();
     expect(requests).toBe(2);
-  });
-
-  it("[FIX 3, flag off] renders a dead end rather than 'Loading your Beat…' forever", async () => {
-    // Before this fix, `beatQueryOptions`'s `skipToken` meant `data` never
-    // resolved and `isError` never flipped true, so this route rendered
-    // "Loading your Beat…" forever with the flag off. Default fake session
-    // ships `analyst: false` — no `useAnalystSession()` override.
-    seedBeat({ id: "beat-flag-off", topic: "EU AI regulation", level: "some_experience" });
-    window.history.pushState({}, "", "/beats/beat-flag-off");
-    render(<App />);
-
-    await screen.findByTestId("beat-unavailable");
-    expect(screen.queryByText(/loading your beat/i)).toBeNull();
-    expect(screen.queryByTestId("standing-orders")).toBeNull();
-    expect(beatDetailPollRequestCount("beat-flag-off")).toBe(0);
   });
 
   it("[PRD §3] renders the standing orders one-liner: cadence · topic · guidance", async () => {
@@ -368,7 +341,6 @@ describe("Beat view — /beats/$beatId", () => {
         pollsRemaining: 3,
       });
 
-      useAnalystSession();
       window.history.pushState({}, "", "/beats/beat-researching");
       render(<App />);
 
@@ -415,7 +387,6 @@ describe("Beat view — /beats/$beatId", () => {
         pollsRemaining: 2,
       });
 
-      useAnalystSession();
       window.history.pushState({}, "", "/beats/beat-refuses");
       render(<App />);
 
@@ -453,7 +424,6 @@ describe("Beat view — /beats/$beatId", () => {
         pollsRemaining: 2,
       });
 
-      useAnalystSession();
       window.history.pushState({}, "", "/beats/beat-idle");
       render(<App />);
 
@@ -483,7 +453,6 @@ describe("Beat view — /beats/$beatId", () => {
         pollsRemaining: 1,
       });
 
-      useAnalystSession();
       window.history.pushState({}, "", "/beats/beat-fails");
       render(<App />);
 
@@ -507,7 +476,6 @@ describe("Beat view — /beats/$beatId", () => {
   });
 
   it("[AL-530] a deep link to a Beat that doesn't exist shows the unavailable state", async () => {
-    useAnalystSession();
     window.history.pushState({}, "", "/beats/does-not-exist");
     render(<App />);
 

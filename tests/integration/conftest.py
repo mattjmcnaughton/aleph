@@ -28,6 +28,7 @@ from aleph.config import settings
 from aleph.dependencies import get_current_user
 from aleph.logging import configure_logging
 from aleph.models import User
+from aleph.services import model_keys
 
 TEMPLATE_PREFIX = "aleph_test_base"
 RUN_ID = uuid.uuid4().hex[:12]
@@ -415,171 +416,21 @@ async def create_user(
     return user
 
 
-@pytest.fixture
-def tutor_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``tutor`` flag on globally for one test (AL-203).
+@pytest.fixture(autouse=True)
+def model_keys_not_needed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Suites here inject stub resolvers, so their learners need no model key.
 
-    Phase 2 ships dark: ``tutor`` resolves off for a plain learner, so an
-    integration test that drives the tutor surface as one would otherwise be
-    testing the flag gate rather than the tutor. Requesting this fixture flips
-    the *global default* — the same lever AL-270 pulls at launch and
-    ``scripts/e2e_backend.py`` sets for the browser suite — rather than making
-    the test's learner an admin or seeding an override row, so the surface is
-    exercised exactly as a post-launch learner meets it.
-
-    Shared here so every ticket that adds tutor coverage (AL-221, AL-220,
-    AL-240) reaches for one definition instead of respelling the settings
-    mutation, which is how "the fixture that forgot the flag" becomes a
-    mysterious 404.
+    The real gate (``services/model_keys.keys_needed``) would refuse every AI
+    route for a learner without one; ``test_model_keys_api`` requests
+    ``model_keys_needed`` to exercise it.
     """
-    _enable_flag_globally(monkeypatch, "tutor")
+    monkeypatch.setattr(model_keys, "keys_needed", lambda _config=None: False)
 
 
 @pytest.fixture
-def shaping_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``shaping`` flag on globally for one test (AL-301).
-
-    The Phase 2B twin of ``tutor_flag_enabled``, for the same reason: Phase 2B
-    ships dark, so a test that drives the shaping rail, its stream or its
-    apply/undo endpoints as a plain learner would otherwise be testing the flag
-    gate. Flipping the *global default* is the same lever AL-370 pulls at launch
-    and ``scripts/e2e_backend.py`` sets for the browser suite.
-    """
-    _enable_flag_globally(monkeypatch, "shaping")
-
-
-@pytest.fixture
-def tutor_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``tutor`` flag off globally for one test (AL-270).
-
-    The mirror of ``tutor_flag_enabled``, and now the one that does the work:
-    since AL-270 launched the tutor its code default is ``True``, so a test that
-    wants to prove the ``404`` gate has to *close* it rather than assume it.
-
-    Uses the settings map — the documented kill switch — rather than patching
-    ``FLAG_DEFAULTS``, so what the test exercises is the lever an operator would
-    actually pull. Note the asymmetry that makes it a real kill switch: an
-    explicit ``:off`` outranks ``ADMIN_DEFAULT_FLAGS``, so this closes the
-    surface for admins too.
-    """
-    _disable_flag_globally(monkeypatch, "tutor")
-
-
-@pytest.fixture
-def shaping_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``shaping`` flag off globally for one test (AL-370).
-
-    The Phase 2B twin of ``tutor_flag_disabled``, for the same reason.
-    """
-    _disable_flag_globally(monkeypatch, "shaping")
-
-
-@pytest.fixture
-def streaks_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``streaks`` flag on globally for one test (Phase 5 TDD D7).
-
-    The Phase 5 twin of ``tutor_flag_enabled``/``shaping_flag_enabled``, and
-    redundant for the same reason they are: since the launch flip the code
-    default is ``True``, so the Progress surface is open without it. Kept, and
-    still requested by the tests that drive that surface, because it states
-    which flag a test's subject hangs off — and because it is what those tests
-    would need again if this flag ever went dark.
-    """
-    _enable_flag_globally(monkeypatch, "streaks")
-
-
-@pytest.fixture
-def analyst_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``analyst`` flag on globally for one test (Phase 6 TDD D12).
-
-    The Phase 6 twin of ``tutor_flag_enabled``/``streaks_flag_enabled``, and
-    redundant for the same reason they are: since the launch flip the code
-    default is ``True``, so Beats/Briefs are open without it. Kept, and still
-    requested by the tests that drive that surface, because it states which
-    flag a test's subject hangs off — and because it is what those tests would
-    need again if this flag ever went dark.
-    """
-    _enable_flag_globally(monkeypatch, "analyst")
-
-
-@pytest.fixture
-def streaks_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``streaks`` flag off globally for one test.
-
-    The mirror of ``streaks_flag_enabled``, and now the one that does the work:
-    since the launch flip the code default is ``True``, so a test that wants to
-    prove the ``404`` gate has to *close* the flag rather than assume it — the
-    same move ``tutor_flag_disabled``/``shaping_flag_disabled`` make, through
-    the same documented kill switch.
-    """
-    _disable_flag_globally(monkeypatch, "streaks")
-
-
-@pytest.fixture
-def analyst_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``analyst`` flag off globally for one test.
-
-    The mirror of ``analyst_flag_enabled``, and now the one that does the work:
-    since the launch flip the code default is ``True``, so a test that wants to
-    prove the ``404`` gate has to *close* the flag rather than assume it — the
-    same move ``tutor_flag_disabled``/``shaping_flag_disabled``/
-    ``streaks_flag_disabled`` make, through the same documented kill switch.
-    """
-    _disable_flag_globally(monkeypatch, "analyst")
-
-
-@pytest.fixture
-def flow_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``flow`` flag on globally for one test (flow TDD D10).
-
-    Redundant while Flow defaults on in this feature branch (#262), unshipped.
-    Retained so a test can name its dependency even if the default changes.
-    Flow is 100% client-side, so this fixture exists for symmetry with
-    ``tutor_flag_enabled``/``analyst_flag_enabled`` rather than for a route any
-    integration test currently drives — there is no backend endpoint to gate.
-    """
-    _enable_flag_globally(monkeypatch, "flow")
-
-
-@pytest.fixture
-def flow_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Turn the ``flow`` flag off globally for one test.
-
-    The mirror of ``flow_flag_enabled``. Flow defaults on in this branch,
-    so a test requiring it off must use the documented settings kill switch.
-    """
-    _disable_flag_globally(monkeypatch, "flow")
-
-
-def _enable_flag_globally(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
-    """Add ``key:on`` to ``FEATURE_FLAG_DEFAULTS``, keeping the entries already set."""
-    _set_flag_globally(monkeypatch, key, state="on")
-
-
-def _disable_flag_globally(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
-    """Add ``key:off`` to ``FEATURE_FLAG_DEFAULTS``, keeping the entries already set."""
-    _set_flag_globally(monkeypatch, key, state="off")
-
-
-def _set_flag_globally(
-    monkeypatch: pytest.MonkeyPatch, key: str, *, state: str
-) -> None:
-    """Write one ``key:state`` entry into ``FEATURE_FLAG_DEFAULTS``.
-
-    Additive rather than assigning the whole string, so a test that requests two
-    flag fixtures gets both — the obvious ``setattr(..., "shaping:on")`` would
-    silently clobber the tutor entry depending on fixture order. Any existing
-    entry for ``key`` is dropped first, so on-then-off (or the reverse) across
-    two fixtures resolves to the last one applied rather than to whichever the
-    parser happened to see first.
-    """
-    entries = [
-        entry.strip()
-        for entry in settings.feature_flag_defaults.split(",")
-        if entry.strip() and not entry.strip().startswith(f"{key}:")
-    ]
-    entries.append(f"{key}:{state}")
-    monkeypatch.setattr(settings, "feature_flag_defaults", ",".join(entries))
+def model_keys_needed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Undo ``model_keys_not_needed``: AI routes need the learner's own key."""
+    monkeypatch.setattr(model_keys, "keys_needed", lambda _config=None: True)
 
 
 # --------------------------------------------------------------------------- #

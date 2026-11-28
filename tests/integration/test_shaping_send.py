@@ -99,7 +99,7 @@ def _ask(sentinel: str) -> str:
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_full_turn_round_trip_streams_and_persists_the_pair(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Deltas, then ``done`` with both ids, and the pair at ``max+1``/``max+2``."""
     async with _client(app) as client:
@@ -137,7 +137,7 @@ async def test_full_turn_round_trip_streams_and_persists_the_pair(
 
 @pytest.mark.anyio
 async def test_first_turn_creates_the_shaping_conversation_lazily(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No conversation row exists until a reply settles (§5.5), and it is *shaping*."""
     async with _client(app) as client:
@@ -157,7 +157,7 @@ async def test_first_turn_creates_the_shaping_conversation_lazily(
 
 @pytest.mark.anyio
 async def test_suggestion_source_is_recorded_on_the_learner_row(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A §5.3 suggestion sends as if typed, tagged ``suggestion`` (the §7 mix)."""
     async with _client(app) as client:
@@ -179,7 +179,7 @@ async def test_suggestion_source_is_recorded_on_the_learner_row(
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_an_addition_proposal_reaches_the_wire_and_the_row(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-proposal-add]`` → one ``proposal`` event, the same payload stored.
 
@@ -220,7 +220,7 @@ async def test_an_addition_proposal_reaches_the_wire_and_the_row(
 @pytest.mark.anyio
 @pytest.mark.workflow("W18")
 async def test_a_revision_proposal_names_the_first_unengaged_lesson(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-proposal-revise]`` targets the boundary lesson, by id (D2).
 
@@ -250,7 +250,7 @@ async def test_a_revision_proposal_names_the_first_unengaged_lesson(
 @pytest.mark.anyio
 @pytest.mark.workflow("W17")
 async def test_a_proposal_writes_no_path_structure(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Consent is structural: proposing changes nothing until **Apply** (D5).
 
@@ -278,7 +278,7 @@ async def test_a_proposal_writes_no_path_structure(
 @pytest.mark.anyio
 @pytest.mark.workflow("W20")
 async def test_a_declined_edit_persists_like_any_other_reply(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-shaping-decline]`` is an ordinary turn — wording only, no tag.
 
@@ -317,7 +317,7 @@ async def test_a_declined_edit_persists_like_any_other_reply(
 
 @pytest.mark.anyio
 async def test_mid_stream_failure_ends_in_error_and_persists_nothing(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``[force-shaping-failure]`` raises after deltas are already on the wire."""
     async with _client(app) as client:
@@ -344,7 +344,7 @@ async def test_mid_stream_failure_ends_in_error_and_persists_nothing(
 
 @pytest.mark.anyio
 async def test_a_failed_turn_leaves_an_existing_thread_untouched(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Atomicity on a thread that already has turns: nothing is appended."""
     async with _client(app) as client:
@@ -364,7 +364,7 @@ async def test_a_failed_turn_leaves_an_existing_thread_untouched(
 
 @pytest.mark.anyio
 async def test_a_failed_turn_releases_the_conversation(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failure must not wedge the thread on a permanent 409 (D11)."""
     async with _client(app) as client:
@@ -390,7 +390,7 @@ async def test_a_failed_turn_releases_the_conversation(
 @pytest.mark.anyio
 @pytest.mark.workflow("W21")
 async def test_the_two_threads_are_isolated_on_one_path(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, shaping_flag_enabled: None
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A shaping turn lands in the shaping thread and nowhere else (PRD §5.8).
 
@@ -425,8 +425,6 @@ async def test_the_two_threads_are_isolated_on_one_path(
 async def test_the_in_lesson_thread_reads_identically_after_a_shaping_turn(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    shaping_flag_enabled: None,
-    tutor_flag_enabled: None,
 ) -> None:
     """``GET /conversation`` (2A's route) is byte-identical across a shaping turn.
 

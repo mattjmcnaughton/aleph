@@ -238,8 +238,11 @@ compose-smoke:
 
     from aleph import db
     from aleph.config import settings
+    from cryptography.fernet import Fernet
+
     from aleph.models import (
         Lesson, LessonGenerationState, Level, Path, QuickCheck, Unit, User,
+        UserModelKey,
     )
 
 
@@ -251,6 +254,14 @@ compose-smoke:
             )
             session.add(user)
             await session.flush()
+            # A fake own key, so the send is admitted (no shared key exists)
+            # and OpenRouter refuses it: the stream opens, nothing is spent.
+            fake_key = b"sk-or-v1-compose-smoke-not-a-real-key"
+            session.add(UserModelKey(
+                user_id=user.id, source="own", hint="-key",
+                ciphertext=Fernet(settings.model_key_encryption_key.encode())
+                .encrypt(fake_key).decode(),
+            ))
             path = Path(user_id=user.id, topic="Rust ownership", level=Level.SOME_EXPERIENCE)
             session.add(path)
             await session.flush()

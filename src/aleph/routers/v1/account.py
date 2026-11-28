@@ -1,9 +1,4 @@
-"""The learner's account-level profile: About you and the Learning summary.
-
-``/about-you`` is open to every learner. ``/learning-summary`` is gated by the
-``learning_summary`` flag (off -> ``404``), mounted per route through
-``require_learning_summary_enabled``.
-"""
+"""The learner's account-level profile: About you and the Learning summary."""
 
 from __future__ import annotations
 
@@ -23,9 +18,8 @@ from aleph.dtos.account import (
 )
 from aleph.errors import error_response
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
-from aleph.routers.v1.tutor import _not_found
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.services import about_you
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.learning_summary import (
     MIN_LESSONS_COMPLETE,
     NotEnoughProgressError,
@@ -45,24 +39,6 @@ from aleph.services.public_profiles import (
 CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 router = APIRouter(prefix="/api/v1", tags=["account"])
-
-
-async def require_learning_summary_enabled(user: CurrentUser, session: Session) -> None:
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.LEARNING_SUMMARY, False):
-        raise _not_found()
-
-
-SummaryGate = Depends(require_learning_summary_enabled)
-
-
-async def require_public_profiles_enabled(user: CurrentUser, session: Session) -> None:
-    """The ``public_profiles`` flag (TDD D9) for the owner routes; off -> ``404``."""
-    if not await PublicProfileService(session).enabled_for(user):
-        raise _not_found()
-
-
-PublicProfilesGate = Depends(require_public_profiles_enabled)
 SameOrigin = Depends(require_same_origin)
 
 
@@ -98,7 +74,7 @@ def _summary_response(view: SummaryView) -> LearningSummaryResponse:
     )
 
 
-@router.get("/learning-summary", dependencies=[SummaryGate])
+@router.get("/learning-summary")
 async def get_learning_summary(
     user: CurrentUser, session: Session
 ) -> LearningSummaryResponse:
@@ -108,8 +84,8 @@ async def get_learning_summary(
 @router.post(
     "/learning-summary",
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[SummaryGate],
     response_model=LearningSummaryResponse,
+    dependencies=[ModelKeyRequired],
 )
 async def trigger_learning_summary(
     request: Request, user: CurrentUser, session: Session
@@ -142,7 +118,7 @@ def _settings_dto(view: OwnerSettings) -> PublicProfileSettingsDTO:
     )
 
 
-@router.get("/account/public-profile", dependencies=[PublicProfilesGate])
+@router.get("/account/public-profile")
 async def get_public_profile(
     user: CurrentUser, session: Session
 ) -> PublicProfileSettingsDTO:
@@ -151,7 +127,7 @@ async def get_public_profile(
 
 @router.put(
     "/account/public-profile",
-    dependencies=[PublicProfilesGate, SameOrigin],
+    dependencies=[SameOrigin],
     response_model=PublicProfileSettingsDTO,
 )
 async def put_public_profile(

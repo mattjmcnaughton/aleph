@@ -19,7 +19,7 @@ from aleph.services.starting_point import (
 )
 from aleph.services.stub_model import FORCE_GRADER_FAILURE
 
-from .conftest import _enable_flag_globally, stub_resolver
+from .conftest import stub_resolver
 
 
 def _identity(name: str) -> AuthIdentity:
@@ -83,20 +83,9 @@ def _wrong(question: dict) -> int:
 
 
 @pytest.mark.anyio
-async def test_the_router_is_hidden_while_the_flag_is_off(
-    client: AsyncClient,
-) -> None:
-    response = await client.post(
-        "/api/v1/starting-points", json={"topic": TOPIC, "level": "new_to_it"}
-    )
-    assert response.status_code == 404
-
-
-@pytest.mark.anyio
 async def test_questions_then_result(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _enable_flag_globally(monkeypatch, "starting_point")
     check = await _start(client)
     questions = check["questions"]
     assert len(questions) == 5
@@ -165,7 +154,6 @@ async def test_questions_then_result(
 async def test_a_failed_grader_leaves_the_why_unchecked(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _enable_flag_globally(monkeypatch, "starting_point")
     check = await _start(client)
     first, *rest = check["questions"]
     response = await client.post(
@@ -196,7 +184,6 @@ async def test_a_failed_grader_leaves_the_why_unchecked(
 async def test_answers_must_cover_every_question_once(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _enable_flag_globally(monkeypatch, "starting_point")
     check = await _start(client)
     first = check["questions"][0]
     url = f"/api/v1/starting-points/{check['id']}/answers"
@@ -217,7 +204,6 @@ async def test_answers_must_cover_every_question_once(
 async def test_another_learners_check_is_not_found(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _enable_flag_globally(monkeypatch, "starting_point")
     check = await _start(client)
     await _sign_in(client, monkeypatch, OTHER)
     response = await client.post(
@@ -231,7 +217,6 @@ async def test_another_learners_check_is_not_found(
 async def test_checks_are_capped_per_day(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _enable_flag_globally(monkeypatch, "starting_point")
     for _ in range(STARTING_POINTS_PER_DAY):
         await _start(client)
     response = await client.post(

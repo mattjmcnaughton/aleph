@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { API_V1_BASE, type AuthSession } from "../lib/api";
-import { learnerUser, signedOutSession } from "../mocks/handlers";
+import { signedOutSession } from "../mocks/handlers";
 import { createPathBodies, seedPath } from "../mocks/paths";
 import {
   AI_BEAT_ID,
@@ -20,14 +20,6 @@ import { App } from "./app";
 
 function useSession(session: AuthSession) {
   server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
-
-function profilesOn() {
-  useSession({
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { public_profiles: true } },
-  });
 }
 
 function goto(url: string) {
@@ -109,7 +101,6 @@ describe("Copy prefill", () => {
 
 describe("Settings → Public profile", () => {
   it("picks a handle, turns the profile on, and shares a path", async () => {
-    profilesOn();
     seedPath({ id: "p-1", topic: "Rust ownership", level: "new_to_it" });
     goto("/settings/public-profile");
     fireEvent.click(await screen.findByTestId("public-profile-switch"));
@@ -128,7 +119,6 @@ describe("Settings → Public profile", () => {
   });
 
   it("says when a handle is taken", async () => {
-    profilesOn();
     configurePublicSettings({ takenHandles: ["matt"] });
     goto("/settings/public-profile");
     fireEvent.click(await screen.findByTestId("public-profile-switch"));

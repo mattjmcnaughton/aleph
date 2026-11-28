@@ -9,7 +9,7 @@ Client ID Metadata Document, then refresh-token rotation; see
 flow, validates the request and parks it in the signed session, then sends the
 browser to the web client's consent page (``/connect``). That page reads and
 answers the parked request through ``/api/v1/oauth/consent`` (browser session
-only, same origin, behind the ``mcp`` flag). ``POST /oauth/token`` exchanges a
+only, same origin). ``POST /oauth/token`` exchanges a
 code or a refresh token.
 
 Errors before the client and its redirect URI are trusted never redirect to
@@ -37,9 +37,8 @@ from aleph.dependencies import (
 from aleph.models import User  # noqa: TC001
 from aleph.routers.auth import OAUTH_PENDING_KEY
 from aleph.routers.mcp import base_url
-from aleph.routers.v1.api_keys import require_browser_session, require_mcp_enabled
+from aleph.routers.v1.api_keys import require_browser_session
 from aleph.services import oauth as service
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 
 router = APIRouter(tags=["oauth"])
 
@@ -125,10 +124,6 @@ async def authorize(
     scope = query.get("scope")
     if scope is not None and set(scope.split()) - {service.SCOPE}:
         return fail("invalid_scope", f"only the {service.SCOPE} scope is supported")
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.MCP, False):
-        return fail("access_denied", "MCP is not enabled for this account")
-
     # The validated request waits in the signed session; the consent page
     # answers it by id, so nothing the browser sends can widen it.
     request.session[_CONSENT_KEY] = {
@@ -150,7 +145,7 @@ async def authorize(
 consent_router = APIRouter(
     prefix="/api/v1/oauth/consent",
     tags=["oauth"],
-    dependencies=[Depends(require_browser_session), Depends(require_mcp_enabled)],
+    dependencies=[Depends(require_browser_session), Depends(get_current_user)],
 )
 
 

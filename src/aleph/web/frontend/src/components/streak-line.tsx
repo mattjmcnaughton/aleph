@@ -7,7 +7,7 @@ import type { ProgressSummary } from "../lib/api";
 
 /**
  * Takes the whole summary rather than three numbers so a caller can pass
- * `undefined` on load, on a flag-off `skipToken` idle, or on a failed
+ * `undefined` on load or on a failed
  * `GET /progress/summary` — this line is **decoration** on the home screen
  * (TDD §5.4's last row: a failed summary query must never prevent the paths
  * list from rendering), and rendering nothing here *is* failing as decoration.

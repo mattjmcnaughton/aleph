@@ -19,7 +19,7 @@ from aleph.domains.cadence import is_claimable
 from aleph.models import BeatResearchState
 from aleph.repositories import BeatRepository, BriefRepository
 from aleph.repositories.users import UserRepository
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
+from aleph.services import model_keys
 from aleph.services.rate_limit import build_daily_rate_limiter
 
 if TYPE_CHECKING:
@@ -70,12 +70,6 @@ async def run_beats(
                 user = await UserRepository(session).lock_by_id(user_id)
                 if user is None:
                     return
-                flags = await FeatureFlagService(
-                    session, config=config
-                ).resolve_for_user(user)
-                if not flags.get(FeatureFlag.ANALYST, False):
-                    counts["disabled"] += 1
-                    return
                 repo = BeatRepository(
                     session,
                     stale_after_seconds=config.brief_research_stale_after_seconds,
@@ -100,6 +94,10 @@ async def run_beats(
                     user_id=user.id, is_admin=is_admin(user, config)
                 ):
                     counts["capped"] += 1
+                    return
+                # Research runs on the owner's key; without one, skip quietly.
+                if not await model_keys.has_usable_key(session, user.id, config):
+                    counts["no_model_key"] += 1
                     return
                 fence = await repo.claim_research(beat.id)
                 await session.commit()

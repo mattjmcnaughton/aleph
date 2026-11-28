@@ -2,16 +2,7 @@
 
 The Streaks slice's one route. Conventions copied verbatim from
 ``routers/v1/shaping.py`` (itself following ``routers/v1/paths.py``): session-
-cookie auth (``get_current_user`` -> ``401`` through the shared envelope), and
-the router-level flag gate that hides the whole surface — currently one route,
-but router-level so a future addition to this file inherits the gate by
-construction rather than by remembering to add it.
-
-**The flag gate.** Every route here hangs off ``require_streaks_enabled``: when
-the ``streaks`` flag resolves **off** for the caller, the surface answers
-``404`` — for that account it does not exist, same posture as ``tutor`` and
-``shaping`` (D7). ``get_current_user`` is a dependency of the gate, so an
-anonymous request is ``401`` before the flag is ever consulted.
+cookie auth (``get_current_user`` -> ``401`` through the shared envelope).
 
 **Read-only, no writes.** This router — and everything under it in the call
 graph (``services/progress_read.py``, ``LessonRepository.completion_days_for_user``)
@@ -38,13 +29,6 @@ from aleph.dtos.progress import (
     TzOffsetMinutes,
 )
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
-
-# Same precedent ``routers/v1/shaping.py`` follows for its own flag gate:
-# imported rather than copied, because two spellings of "a 404 through the
-# shared envelope" is how one rail starts disclosing existence the other
-# hides.
-from aleph.routers.v1.tutor import _not_found
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
 from aleph.services.progress_read import load_progress_summary
 
 if TYPE_CHECKING:
@@ -54,39 +38,10 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def _resolve_feature_flags(
-    user: CurrentUser, session: Session
-) -> dict[str, bool]:
-    """Resolve every feature flag for the caller — once per request.
-
-    The one place ``FeatureFlagService(session).resolve_for_user(user)`` is
-    called in this router. The router-level gate consumes this dependency, so
-    feature overrides are resolved once for the request.
-    """
-    return await FeatureFlagService(session).resolve_for_user(user)
-
-
-FeatureFlags = Annotated[dict[str, bool], Depends(_resolve_feature_flags)]
-
-
-async def require_streaks_enabled(flags: FeatureFlags) -> None:
-    """Hide the entire Progress surface unless the ``streaks`` flag resolves on.
-
-    Mounted as a **router-level** dependency (see the module docstring).
-    Resolution order lives in ``services/feature_flags`` — per-user override >
-    ``FEATURE_FLAG_DEFAULTS`` > admin default > code default — the same chain
-    that let ``tutor`` and ``shaping`` ship dark and be dogfooded by admins
-    before launch; ``streaks`` followed the identical playbook (D7) and is now
-    launched too, which makes this gate a kill switch rather than a curtain.
-    """
-    if not flags.get(FeatureFlag.STREAKS, False):
-        raise _not_found()
-
-
 router = APIRouter(
     prefix="/api/v1",
     tags=["progress"],
-    dependencies=[Depends(require_streaks_enabled)],
+    dependencies=[Depends(get_current_user)],
 )
 
 

@@ -5,7 +5,6 @@ on the Topic; ``POST /starting-points/{id}/answers`` grades them and answers a
 proposed Level and Guidance lines. Neither creates or changes a path: the
 learner copies what they accept into the New path form (Constitution §2).
 
-The whole router is ``404`` unless the ``starting_point`` flag resolves on.
 A failed agent run is ``502 starting_point_failed``, never an empty ``200``
 (Constitution §4).
 """
@@ -32,7 +31,7 @@ from aleph.dtos.starting_points import (
 from aleph.errors import error_response
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
 from aleph.repositories.starting_points import StartingPointRepository
-from aleph.services.feature_flags import FeatureFlag, FeatureFlagService
+from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.services.starting_point import (
     AlreadyAnsweredError,
     InvalidAnswersError,
@@ -46,16 +45,10 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def require_starting_point_enabled(user: CurrentUser, session: Session) -> None:
-    flags = await FeatureFlagService(session).resolve_for_user(user)
-    if not flags.get(FeatureFlag.STARTING_POINT, False):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="not found")
-
-
 router = APIRouter(
     prefix="/api/v1",
     tags=["starting-points"],
-    dependencies=[Depends(require_starting_point_enabled)],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -63,6 +56,7 @@ router = APIRouter(
     "/starting-points",
     status_code=status.HTTP_201_CREATED,
     response_model=StartingPointDTO,
+    dependencies=[ModelKeyRequired],
 )
 async def create_starting_point(
     body: CreateStartingPointRequest,
@@ -106,6 +100,7 @@ async def create_starting_point(
 @router.post(
     "/starting-points/{starting_point_id}/answers",
     response_model=StartingPointResultDTO,
+    dependencies=[ModelKeyRequired],
 )
 async def answer_starting_point(
     starting_point_id: UUID,

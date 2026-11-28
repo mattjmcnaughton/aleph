@@ -1,10 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API_V1_BASE, type AuthSession, type PathUnit } from "../lib/api";
+import { API_V1_BASE, type PathUnit } from "../lib/api";
 import type { FlowRecord } from "../lib/flow";
 import { readFlow, writeFlow } from "../lib/flow";
-import { learnerUser } from "../mocks/handlers";
 import { lessonGetRequestCount, seedLesson } from "../mocks/lessons";
 import { seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -15,15 +14,6 @@ import { App } from "./app";
 // paths/lessons fakes. Records are seeded directly with `writeFlow`, matching
 // how a real record would look mid-flow, rather than driven through the
 // setup sheet (that path is `flow-setup.test.tsx`'s own coverage).
-
-function useFlowSession(extra: Record<string, boolean> = {}): void {
-  const session: AuthSession = {
-    authenticated: true,
-    provider: "keycloak",
-    user: { ...learnerUser, feature_flags: { flow: true, ...extra } },
-  };
-  server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(session)));
-}
 
 const PATH_A = "flow-path-a";
 const PATH_B = "flow-path-b";
@@ -135,7 +125,6 @@ describe("Lesson route in a flow", () => {
       // Own every interval before the advance card can mount. Keep HTTP/query
       // timeouts real so MSW and findBy retain their ordinary async behavior.
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-      useFlowSession();
       seedTwoPathFlow();
       server.use(
         http.post(`${API_V1_BASE}/lessons/${A[0]}/complete`, () => {
@@ -194,7 +183,6 @@ describe("Lesson route in a flow", () => {
 
   it("the same pre-mount interval clock advances an ordinary non-milestone completion", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -216,7 +204,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("the bar is position-based and the advance card opens at 5", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -245,7 +232,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("'Go now' skips the count and opens the next lesson immediately", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -269,7 +255,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("[fake timers] the count reaches zero on its own, and Pause genuinely holds it", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -321,7 +306,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("starts paused when the completion also finishes the path (§9)", async () => {
-    useFlowSession();
     // A single-lesson path, so its own completion is a path completion too.
     applyProgress(PATH_A, "Path A", [A[0]], 0);
     applyProgress(PATH_B, "Path B", B, 0);
@@ -349,7 +333,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("reaching the flow's length navigates straight to the receipt", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -371,7 +354,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("a scope that runs dry ends the flow with endedReason 'dry'", async () => {
-    useFlowSession();
     // Scope is PATH_A alone, one lesson from being finished — completing it
     // both finishes the path and empties the only path in scope.
     applyProgress(PATH_A, "Path A", A, 2);
@@ -404,7 +386,6 @@ describe("Lesson route in a flow", () => {
     // screen) until the learner taps on. A reload right there re-mounts on
     // A[0] with the record already pointing past it — the on-track check
     // must recognise A[0] as the *last* completion, not a stale lesson.
-    useFlowSession();
     applyProgress(PATH_A, "Path A", A, 1); // A[0] complete, A[1] available server-side
     applyProgress(PATH_B, "Path B", B, 0);
     wireCompletionSync(PATH_A, "Path A", A);
@@ -432,7 +413,6 @@ describe("Lesson route in a flow", () => {
     // Same shape, but A[0] is no longer the *last* completion — B[0] is,
     // reached on some other path. Landing back on A[0] (path rail, browser
     // back) must still end the flow.
-    useFlowSession();
     applyProgress(PATH_A, "Path A", A, 1);
     applyProgress(PATH_B, "Path B", B, 1);
     wireCompletionSync(PATH_A, "Path A", A);
@@ -457,7 +437,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("opening a lesson the flow did not send the learner to clears the record", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -485,7 +464,6 @@ describe("Lesson route in a flow", () => {
     // has no cache to draw against yet, so the look-ahead only lands from the
     // second lesson on. That is the plan's own assumption, not a gap this
     // test papers over.
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -511,7 +489,6 @@ describe("Lesson route in a flow", () => {
   });
 
   it("a serial scope's look-ahead lands on the same path, so no prefetch GET fires (fix plan item 2)", async () => {
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -547,7 +524,6 @@ describe("Lesson route in a flow", () => {
     // early. Without `pathsListLoaded` in the effect's deps, nothing would
     // ever re-run it once the list did land, and this lesson would go
     // without a look-ahead until the *next* navigation.
-    useFlowSession();
     seedTwoPathFlow();
     writeFlow(
       baseRecord({
@@ -574,7 +550,6 @@ describe("Lesson route in a flow", () => {
     // list, so `buildFlowAdvance` can never resolve a title for it — the
     // same shape as the list still catching up to a completion (§9), just
     // pinned rather than timing-dependent.
-    useFlowSession();
     applyProgress(PATH_A, "Path A", A, 1);
     wireCompletionSync(PATH_A, "Path A", A);
     writeFlow(

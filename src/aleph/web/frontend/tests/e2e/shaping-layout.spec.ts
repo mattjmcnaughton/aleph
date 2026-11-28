@@ -29,7 +29,7 @@ test("Shaping controls stay reachable through conversation, suggestions and hist
           email: "learner@example.com",
           is_admin: false,
           model_allowlist: [],
-          feature_flags: { shaping: true },
+          has_model_key: true,
         },
       };
     else if (pathname.endsWith("/shaping/conversation")) json = { messages };

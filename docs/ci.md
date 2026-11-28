@@ -49,7 +49,8 @@ Two pytest markers are registered in `pyproject.toml`:
 
 - `@pytest.mark.external` — tags a live-provider test. **Convention for
   `tests/external/`:** every test there carries this marker and is
-  **keyless-safe** — it skips cleanly when `OPENROUTER_API_KEY` is unset, so
+  **keyless-safe** — it skips cleanly when `OPENROUTER_API_KEY` (the developer's own key, read
+  only by these tests; the app has no shared key) is unset, so
   `just test-external` can run without credentials and never spends money or
   hangs by accident.
 - `@pytest.mark.workflow("W1")` — tags a test that proves a named PRD workflow.

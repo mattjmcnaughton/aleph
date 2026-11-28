@@ -31,14 +31,10 @@ class UserDTO(BaseModel):
     # Report bug (mirrored from accanto's TDD 21): true only for learners
     # listed in ``REPORT_BUG_EMAILS``; the SPA shows the bubble off this.
     report_bug: bool = False
-    # The learner's resolved feature flags (AL-203): every flag in the code
-    # registry mapped to its effective value for *this* user. The resolution
-    # order is stated once, in ``aleph.services.feature_flags``' module
-    # docstring. Delivered on the session probe rather than a route of its own so
-    # gating a surface costs no extra request — the SPA already fetches this
-    # payload on every load. Keys outside the registry never appear, so a stale
-    # row cannot invent a flag.
-    feature_flags: dict[str, bool] = {}
+    # Whether the learner has an OpenRouter key Aleph can use (docs/model-keys.md).
+    # False: AI features answer ``409 model_key_required`` and the client
+    # prompts them to add one in Settings → AI key.
+    has_model_key: bool = False
 
 
 class SessionDTO(BaseModel):

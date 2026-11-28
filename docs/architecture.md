@@ -55,7 +55,7 @@ routers (HTTP endpoints, parse requests into DTOs)
 
 DTOs (Pydantic models) are used at the router and service level for API I/O. They are always separate from database models.
 
-## Streaming and feature flags (Phase 2)
+## Streaming (Phase 2)
 
 The tutor is the one surface that streams. `services/sse.py` owns the wire
 framing (four named events plus a `: ping` comment, and the `Cache-Control:
@@ -80,15 +80,6 @@ otherwise), and it runs under its **own** semaphore
 (`MAX_CONCURRENT_TUTOR_REPLIES` in `services/lifecycle.py`), separate from
 generation's, because a waiting learner and a background generation should not
 compete for the same permits.
-
-`services/feature_flags.py` is the flag registry: flags are defined in code, the
-database stores only per-user exceptions, and the resolved map rides on the auth
-session probe (that module's docstring is the authoritative statement of the
-resolution order — see [`docs/api.md`](api.md)). Phase 2 shipped dark behind the
-`tutor` flag, which is why the whole tutor router hangs off one `404` gate;
-Phase 2B repeated the pattern on its own `shaping` key. Both are now launched and
-default on in code, and the gates remain as kill switches — turning either off is
-one committed config change ([`docs/deploy.md`](deploy.md#launching-a-flagged-phase-al-270--al-370)).
 
 ## Shaping: the one write path into path structure (Phase 2B)
 

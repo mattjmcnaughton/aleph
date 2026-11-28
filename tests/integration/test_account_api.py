@@ -65,13 +65,6 @@ def app() -> FastAPI:
 
 
 @pytest.fixture
-def summary_flag_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    from .conftest import _enable_flag_globally
-
-    _enable_flag_globally(monkeypatch, "learning_summary")
-
-
-@pytest.fixture
 def spawn(monkeypatch: pytest.MonkeyPatch) -> CollectingSpawn:
     collecting = CollectingSpawn(hold=True)
     monkeypatch.setattr(learning_summary_service, "_spawn", collecting)
@@ -196,20 +189,9 @@ async def test_about_you_requires_sign_in(app: FastAPI) -> None:
 
 
 @pytest.mark.anyio
-async def test_summary_is_hidden_when_the_flag_is_off(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async with _client(app) as client:
-        await _sign_in(client, monkeypatch, OWNER)
-        assert (await client.get("/api/v1/learning-summary")).status_code == 404
-        assert (await client.post("/api/v1/learning-summary")).status_code == 404
-
-
-@pytest.mark.anyio
 async def test_too_early_is_a_state_and_a_trigger_is_refused(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    summary_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     async with _client(app) as client:
@@ -230,7 +212,6 @@ async def test_too_early_is_a_state_and_a_trigger_is_refused(
 async def test_trigger_then_poll_writes_a_summary_from_titles_only(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    summary_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     async with _client(app) as client:
@@ -301,7 +282,6 @@ async def test_the_digest_never_carries_lesson_bodies() -> None:
 async def test_a_failed_run_is_failed_and_keeps_the_earlier_summary(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    summary_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     async with _client(app) as client:
@@ -339,7 +319,6 @@ async def test_a_failed_run_is_failed_and_keeps_the_earlier_summary(
 async def test_a_stalled_run_reads_as_failed_and_can_be_reclaimed(
     app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-    summary_flag_enabled: None,
     spawn: CollectingSpawn,
 ) -> None:
     async with _client(app) as client:
