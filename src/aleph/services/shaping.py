@@ -1587,6 +1587,7 @@ async def _apply_revisions(
                         options=tuple(quick_check.options),
                         correct_index=quick_check.correct_index,
                         explanation=quick_check.explanation,
+                        grading_key=quick_check.grading_key,
                     )
                 ),
                 # With their ids: the snapshotted passage fences them (undo).
@@ -1877,6 +1878,7 @@ async def _restore_revision(session: AsyncSession, revision: RevisionSnapshot) -
             options=list(revision.quick_check.options),
             correct_index=revision.quick_check.correct_index,
             explanation=revision.quick_check.explanation,
+            grading_key=revision.quick_check.grading_key,
         )
     # Replace, then re-create under the snapshot's ids, so the restored
     # passage's ```visual fences resolve to exactly what they named before.

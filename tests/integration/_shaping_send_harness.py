@@ -184,6 +184,10 @@ async def _seed_path(
                     options=["The first", "The second", "Both"],
                     correct_index=1,
                     explanation="A move transfers ownership to the new binding.",
+                    grading_key={
+                        "points": ["A move transfers ownership"],
+                        "misconceptions": ["Both bindings keep the value"],
+                    },
                 )
             )
             lesson_ids.append(lesson.id)

@@ -101,14 +101,22 @@ class QuickCheckSnapshot:
     options: tuple[str, ...]
     correct_index: int
     explanation: str
+    # The Grading key (Reasoning). ``None`` for a check without one, and for a
+    # snapshot recorded before keys existed: undo then restores no key.
+    grading_key: dict[str, list[str]] | None = None
 
     def as_payload(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "stem": self.stem,
             "options": list(self.options),
             "correct_index": self.correct_index,
             "explanation": self.explanation,
         }
+        if self.grading_key is not None:
+            payload["grading_key"] = {
+                part: list(items) for part, items in self.grading_key.items()
+            }
+        return payload
 
     @classmethod
     def from_payload(cls, payload: Any) -> QuickCheckSnapshot | None:
@@ -119,7 +127,18 @@ class QuickCheckSnapshot:
             options=tuple(str(option) for option in payload.get("options") or ()),
             correct_index=int(payload.get("correct_index", 0)),
             explanation=str(payload.get("explanation", "")),
+            grading_key=_grading_key(payload.get("grading_key")),
         )
+
+
+def _grading_key(value: Any) -> dict[str, list[str]] | None:
+    if not isinstance(value, dict):
+        return None
+    return {
+        str(part): [str(item) for item in items]
+        for part, items in value.items()
+        if isinstance(items, list)
+    }
 
 
 @dataclass(frozen=True)

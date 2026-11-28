@@ -242,6 +242,7 @@ async def _snapshot(path_id: uuid.UUID) -> dict[str, Any]:
                 list(check.options),
                 check.correct_index,
                 check.explanation,
+                check.grading_key,
             )
             for check in checks
         ],

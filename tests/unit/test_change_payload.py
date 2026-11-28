@@ -204,6 +204,10 @@ def _snapshot() -> RevisionSnapshot:
             options=("The first", "The second", "Both"),
             correct_index=1,
             explanation="A move transfers ownership.",
+            grading_key={
+                "points": ["A move transfers ownership"],
+                "misconceptions": ["Both bindings own it"],
+            },
         ),
     )
 
