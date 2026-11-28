@@ -1,3 +1,10 @@
+# [1.65.0](https://github.com/mattjmcnaughton/aleph/compare/v1.64.0...v1.65.0) (2026-11-28)
+
+
+### Features
+
+* **starting-point:** check what you know on New path ([0d33871](https://github.com/mattjmcnaughton/aleph/commit/0d3387193b8c7b6d98300278c25b1ba97ec15cfc))
+
 # [1.64.0](https://github.com/mattjmcnaughton/aleph/compare/v1.63.1...v1.64.0) (2026-11-28)
 
 
