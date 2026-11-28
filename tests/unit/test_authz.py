@@ -64,3 +64,35 @@ def test_honours_a_multi_domain_allowlist() -> None:
     assert is_admin(_user("a@aleph.test"), settings) is True
     assert is_admin(_user("b@mattjmcnaughton.com"), settings) is True
     assert is_admin(_user("c@other.test"), settings) is False
+
+
+def _admits(email: str | None, allowed: str) -> bool:
+    from aleph.authz import may_create_account
+
+    return may_create_account(
+        email,
+        Settings(admin_email_domains="mattjmcnaughton.com", allowed_emails=allowed),
+    )
+
+
+def test_closed_sign_up_admits_only_listed_emails_and_admin_domains() -> None:
+    allowed = "Friend@Example.com, other@example.com"
+    # Listed, in any case and with the list's own spacing.
+    assert _admits("friend@example.com", allowed) is True
+    assert _admits(" FRIEND@example.COM", allowed) is True
+    # An admin domain needs no listing.
+    assert _admits("matt@mattjmcnaughton.com", allowed) is True
+    # Not listed, a suffix of a listed one, or a lookalike admin subdomain.
+    assert _admits("stranger@example.com", allowed) is False
+    assert _admits("riend@example.com", allowed) is False
+    assert _admits("x@evil.mattjmcnaughton.com", allowed) is False
+    # The provider dropped an unverified email.
+    assert _admits(None, allowed) is False
+    # Unset (production's default): only admins.
+    assert _admits("friend@example.com", "") is False
+    assert _admits("matt@mattjmcnaughton.com", "") is True
+
+
+def test_a_star_opens_sign_up_to_anyone() -> None:
+    assert _admits("stranger@example.com", "*") is True
+    assert _admits(None, "*") is True

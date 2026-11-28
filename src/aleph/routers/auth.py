@@ -31,7 +31,7 @@ from aleph.domains.public_profiles import (
 )
 from aleph.dtos.auth import SessionDTO, UserDTO
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
-from aleph.services.auth import AuthService
+from aleph.services.auth import AccessNotGrantedError, AuthService
 from aleph.services.feature_flags import FeatureFlagService
 
 router = APIRouter(tags=["auth"])
@@ -43,23 +43,19 @@ COPY_INTENT_KEY = "copy_intent"
 # Session key for an MCP client's authorization request awaiting sign-in
 # (``routers/oauth.py``); the callback returns to ``/oauth/authorize``.
 OAUTH_PENDING_KEY = "oauth_pending"
+# Where a first sign-in that may not create an account lands: the landing page,
+# saying so, with the Request access form (docs/access-requests.md).
+NOT_APPROVED_DESTINATION = "/?access=not_approved"
 
 
 @router.get("/auth/login")
-async def login(
-    request: Request, copy: str | None = None, signup: str | None = None
-) -> Response:
+async def login(request: Request, copy: str | None = None) -> Response:
     """Start the OIDC flow; ``copy=path:<handle>:<uuid>`` (or ``beat:``) returns
     the visitor to the prefilled form after sign-in.
 
     There is no free-form ``next``. The value is parsed against that grammar and
     stored as ``{kind, handle, id}`` beside Authlib's state; anything else is
     ignored, and a stale intent from an earlier attempt is dropped.
-
-    ``signup=1`` (the landing page's buttons) asks the provider to open on its
-    sign-up screen: Auth0's ``screen_hint=signup``. Other providers ignore the
-    parameter, and either screen ends in the same callback, because the first
-    sign-in provisions the account.
     """
     client = oauth.create_client(settings.oidc_provider)
     if client is None:
@@ -78,8 +74,7 @@ async def login(
             "id": str(intent.item_id),
         }
     callback_url = str(request.url_for("auth_callback"))
-    extra = {"screen_hint": "signup"} if signup == "1" else {}
-    return await client.authorize_redirect(request, callback_url, **extra)
+    return await client.authorize_redirect(request, callback_url)
 
 
 def _pop_copy_destination(request: Request) -> str | None:
@@ -121,6 +116,12 @@ async def auth_callback(
         # ``account_created`` carries ``client=web`` (TDD §12).
         events.request_client.set(events.CLIENT_WEB)
         user = await AuthService(session).sign_in(identity)
+    except AccessNotGrantedError:
+        # No account, so no session. Never log the email (it is not a user's).
+        logger.info("auth_callback_not_approved")
+        request.session.pop(COPY_INTENT_KEY, None)
+        request.session.pop(OAUTH_PENDING_KEY, None)
+        return RedirectResponse(url=NOT_APPROVED_DESTINATION, status_code=303)
     except (OAuthError, ValueError) as exc:
         logger.warning("auth_callback_failed", error=str(exc))
         request.session.pop(COPY_INTENT_KEY, None)

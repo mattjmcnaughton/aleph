@@ -104,6 +104,7 @@ behavior).
 | `LOGFIRE_TOKEN` | A clean no-op: `send_to_logfire="if-token-present"` creates no exporter and nothing dials the network. The app works; traces and product events (§9) are simply not exported, and the PRD §7 metric queries in [`queries/logfire/`](../queries/logfire) have nothing to read. | [AL-103](https://github.com/mattjmcnaughton/aleph/issues/40) |
 | `MODEL_KEY_ENCRYPTION_KEY` | Encrypts each learner's OpenRouter key ([model-keys.md](model-keys.md)). Unset: saving a key is `503 model_keys_unconfigured` and nothing else changes. Generate it with `uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`. Changing it makes every saved key unreadable. | Per-user model keys |
 | `OPENROUTER_MANAGEMENT_KEY` | Unset: `python -m aleph.jobs.model_keys provision`/`revoke` fail with `management_key_unconfigured`; nothing else reads it. Needed only where that command runs. | Per-user model keys |
+| `ALLOWED_EMAILS` | Comma-separated emails, beside `ADMIN_EMAIL_DOMAINS`, whose first sign-in creates an account ([access-requests.md](access-requests.md)). Unset: only admin-domain emails get new accounts; everyone else is sent to Request access. Existing accounts are never checked. A secret because it lists people's emails. | Request access |
 
 Treat Logfire as a store of user content: Pydantic AI spans include the full
 generation conversation (topic, replayed history, model responses). Apply an

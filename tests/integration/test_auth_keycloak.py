@@ -166,15 +166,20 @@ async def test_code_flow_drops_unverified_email(
 
 
 @pytest.mark.anyio
-async def test_signup_asks_the_provider_for_its_sign_up_screen(
+async def test_code_flow_sends_an_unapproved_first_sign_in_to_request_access(
     app_client: AsyncClient,
+    keycloak_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The landing page's ``?signup=1`` becomes Auth0's ``screen_hint=signup``."""
-    signup = await app_client.get("/auth/login?signup=1", follow_redirects=False)
-    login = await app_client.get("/auth/login", follow_redirects=False)
+    """Sign-up is closed: an email nobody approved gets no account and no session."""
+    monkeypatch.setattr(settings, "allowed_emails", "someone-else@example.com")
+    callback = await _run_code_flow(
+        app_client, keycloak_client, username="dev", password="dev"
+    )
 
-    assert signup.status_code == 302
-    signup_query = httpx.URL(signup.headers["location"]).params
-    assert signup_query["screen_hint"] == "signup"
-    assert signup_query["redirect_uri"] == f"{APP_BASE_URL}/auth/callback"
-    assert "screen_hint" not in httpx.URL(login.headers["location"]).params
+    assert callback.status_code == 303
+    assert callback.headers["location"] == "/?access=not_approved"
+    async with db.async_session() as session:
+        assert await session.scalar(select(User)) is None
+    probe = await app_client.get("/api/v1/_authprobe")
+    assert probe.status_code == 401

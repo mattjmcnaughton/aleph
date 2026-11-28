@@ -47,7 +47,7 @@ from aleph.models import (  # noqa: TC001 - FastAPI resolves annotations.
     User,
 )
 from aleph.services import api_keys
-from aleph.services.auth import AuthService
+from aleph.services.auth import AccessNotGrantedError, AuthService
 from aleph.services.time_zone import observe
 
 if TYPE_CHECKING:
@@ -181,7 +181,14 @@ async def _resolve_bearer_user(
     # The cookie flow's own identity -> account mapping (provision on first
     # sight, refresh presentation claims), so a learner reaches the same
     # account from the web and from the app.
-    user = await AuthService(session).resolve(authenticated.identity)
+    try:
+        user = await AuthService(session).resolve(authenticated.identity)
+    except AccessNotGrantedError as exc:
+        logger.info("bearer_auth_rejected", reason="access not granted")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has not been approved yet. Request access first.",
+        ) from exc
     _bind_user_to_request(request, user, auth_method="bearer", client=client)
     await observe(session, user, request.headers.get("X-Aleph-Time-Zone"))
     return user

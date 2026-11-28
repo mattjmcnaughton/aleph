@@ -15,6 +15,7 @@ from aleph.config import settings
 from aleph.errors import error_response
 from aleph.logging import configure_logging
 from aleph.routers import auth, health, mcp, oauth
+from aleph.routers.v1 import access_requests as v1_access_requests
 from aleph.routers.v1 import account as v1_account
 from aleph.routers.v1 import api_keys as v1_api_keys
 from aleph.routers.v1 import beats as v1_beats
@@ -88,6 +89,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    # Request access: the one write that needs no sign-in (docs/access-requests.md).
+    app.include_router(v1_access_requests.router)
     app.include_router(v1_paths.router)
     app.include_router(v1_path_drafts.router)
     app.include_router(v1_starting_points.router)

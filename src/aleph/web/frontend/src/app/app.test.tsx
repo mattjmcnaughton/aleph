@@ -50,10 +50,9 @@ describe("App shell + auth gate", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: /Name a topic\./ })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
-    // One way in, repeated: sign-up through the provider, never Home's chrome.
-    for (const link of screen.getAllByRole("link", { name: "Start your first path" })) {
-      expect(link).toHaveAttribute("href", "/auth/login?signup=1");
-    }
+    // One way in, repeated: Request access, never open sign-up or Home's chrome.
+    expect(screen.getAllByRole("button", { name: "Request access" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Start your first path" })).toBeNull();
     expect(screen.getByTestId("public-header")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
 
@@ -64,6 +63,74 @@ describe("App shell + auth gate", () => {
       "data-outcome",
       "incorrect",
     );
+  });
+
+  it("sends a visitor's email as an Access request and says they're on the list", async () => {
+    let body: unknown = null;
+    server.use(
+      http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(signedOutSession)),
+      http.post(`${API_V1_BASE}/access-requests`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ requested: true }, { status: 202 });
+      }),
+    );
+    window.history.pushState({}, "", "/");
+    render(<App />);
+
+    const [form] = await screen.findAllByTestId("request-access-form");
+    const email = form.querySelector<HTMLInputElement>('input[name="email"]');
+    if (!email) throw new Error("no email field");
+    fireEvent.change(email, { target: { value: "visitor@example.test" } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText("You're on the list.")).toBeVisible();
+    expect(body).toEqual({ email: "visitor@example.test", website: "" });
+    // The other form, at the foot, is still there.
+    expect(screen.getAllByRole("button", { name: "Request access" })).toHaveLength(1);
+  });
+
+  it("keeps the form and says why when the request is refused", async () => {
+    server.use(
+      http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(signedOutSession)),
+      http.post(`${API_V1_BASE}/access-requests`, () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "rate_limited",
+              message: "Too many requests right now. Try again later.",
+            },
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    window.history.pushState({}, "", "/");
+    render(<App />);
+
+    const [form] = await screen.findAllByTestId("request-access-form");
+    const email = form.querySelector<HTMLInputElement>('input[name="email"]');
+    if (!email) throw new Error("no email field");
+    fireEvent.change(email, { target: { value: "visitor@example.test" } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests right now.");
+    expect(screen.getAllByRole("button", { name: "Request access" })).toHaveLength(2);
+  });
+
+  it("tells a refused first sign-in its email isn't approved and offers another", async () => {
+    server.use(http.get(`${API_V1_BASE}/auth/session`, () => HttpResponse.json(signedOutSession)));
+    window.history.pushState({}, "", "/?access=not_approved");
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /doesn't have an Aleph account yet/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Use another email" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    // The overview below the hero is unchanged.
+    expect(screen.getByRole("heading", { name: "Connect Claude or Amp" })).toBeTruthy();
   });
 
   it("[AL-060] redirects an unauthenticated visitor off a protected route to sign in", async () => {

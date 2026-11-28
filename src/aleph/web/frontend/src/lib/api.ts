@@ -13,8 +13,6 @@ export const API_V1_BASE = "/api/v1";
 
 /** Unversioned OIDC endpoints (habagou auth flow, TDD §6/§7). */
 export const AUTH_LOGIN_PATH = "/auth/login";
-/** Sign in, opening the provider on its sign-up screen (Auth0's `screen_hint`). */
-export const AUTH_SIGNUP_PATH = "/auth/login?signup=1";
 export const AUTH_LOGOUT_PATH = "/auth/logout";
 
 // --- Error handling ---------------------------------------------------------
@@ -94,6 +92,19 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 /** Build a versioned resource path, e.g. apiV1Path("/paths") -> "/api/v1/paths". */
 export function apiV1Path(path: `/${string}`): string {
   return `${API_V1_BASE}${path}`;
+}
+
+/**
+ * Request access (docs/access-requests.md): leave an email, signed out. The
+ * answer is the same whether the email is new, repeated or already has an
+ * account. `website` is the hidden field only a bot fills in.
+ */
+export function requestAccess(email: string, website: string): Promise<{ requested: true }> {
+  return apiFetch(apiV1Path("/access-requests"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, website }),
+  });
 }
 
 // --- Notifications ---------------------------------------------------------

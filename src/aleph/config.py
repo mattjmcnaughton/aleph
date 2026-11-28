@@ -344,6 +344,24 @@ class Settings(BaseSettings):
     # ``@``. Default is the sole first-party operator.
     admin_email_domains: str = "mattjmcnaughton.com"
 
+    # Request access (docs/access-requests.md): comma-separated verified emails,
+    # beside the admin domains, that may create an account on first sign-in.
+    # Existing accounts never need to be listed. ``*`` admits anyone (dev and
+    # tests). Matched case-insensitively.
+    allowed_emails: str = ""
+    # New Access requests stored per rolling hour, across everyone (a spam
+    # brake); past it, ``POST /api/v1/access-requests`` answers ``429``.
+    access_requests_per_hour: int = 100
+
+    @property
+    def allowed_email_set(self) -> frozenset[str]:
+        """Parsed ``allowed_emails``: lowercased, stripped, empties dropped."""
+        return frozenset(
+            email.strip().lower()
+            for email in self.allowed_emails.split(",")
+            if email.strip()
+        )
+
     # Public profiles TDD §4 (SR 5): extra origins ``require_same_origin``
     # accepts besides ``PUBLIC_BASE_URL`` and the request's own origin. Only
     # needed where the SPA is served from a different origin than the API.

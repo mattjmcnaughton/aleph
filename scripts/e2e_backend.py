@@ -199,6 +199,9 @@ def create_stub_app() -> FastAPI:
     settings.model_allowlist = STUB_MODEL_ID
     # Never let lifespan replace either stub retriever with a live provider.
     settings.exa_api_key = ""
+    # Closed sign-up (docs/access-requests.md): the realm's `dev` learner is
+    # approved; `admin-dev` gets in through its admin domain.
+    settings.allowed_emails = "dev@example.com"
     settings.rate_limit_paths_per_day = 0
     settings.rate_limit_lesson_generations_per_day = 0
     settings.rate_limit_tutor_messages_per_day = 0

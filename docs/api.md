@@ -104,7 +104,9 @@ the algorithm; `iss` equal to `OIDC_ISSUER` (one trailing `/` either way);
 `aud` containing `OIDC_API_AUDIENCE`; `exp` required and `nbf`/`iat` honoured, all
 with 60 s of leeway; `sub` required. The account is then found by the
 token's `(iss, sub)` — the same key the cookie flow uses — and created on first
-sight, exactly like a first web sign-in.
+sight, exactly like a first web sign-in, including its
+[closed sign-up](#closed-sign-up) check (`403 forbidden` when the email may not
+create an account).
 
 Identity claims (username, display name, email) come from the provider's
 **userinfo** endpoint, called with the presented token, never from the access
@@ -136,6 +138,25 @@ Rules that matter to a client:
   request is `401`.
 - `503 service_unavailable` (`identity provider unavailable`) when the provider's
   discovery, JWKS or userinfo endpoint cannot be reached.
+
+## Request access (`/api/v1/access-requests`, [access-requests.md](access-requests.md))
+
+`POST /api/v1/access-requests` — the one write that needs no sign-in. It reads
+no session or token.
+
+```json
+{ "email": "visitor@example.test", "website": "" }
+```
+
+- `email`: trimmed and lowercased, at most 320 characters, shaped like
+  `local@domain.tld`; otherwise `422 validation_error`.
+- `website`: a hidden form field. When it is filled in, the request is answered
+  but not stored.
+- `202 {"requested": true}` for a new, repeated or trapped request, so the
+  answer never says whether the email already asked or has an account. One row
+  per address.
+- `429 rate_limited` once `ACCESS_REQUESTS_PER_HOUR` (default 100) requests
+  were stored in the last hour, across everyone.
 
 ## Paths (`/api/v1`, AL-050, TDD §6)
 
@@ -943,13 +964,16 @@ in the session, never a URL. A successful callback pops it and redirects to
 A malformed `copy` is ignored. The client links this from a Shared path or Beat
 for a signed-out visitor.
 
-### Sign-up
+### Closed sign-up
 
-`GET /auth/login?signup=1` starts the same flow with `screen_hint=signup` on the
-authorization request, so Auth0's Universal Login opens on its Sign up screen.
-Other providers ignore the parameter. Both screens end in the same callback,
-which provisions the account on its first sign-in. The landing page's buttons
-link here.
+Only a first sign-in whose verified email is in `ALLOWED_EMAILS` or an admin
+domain (`ADMIN_EMAIL_DOMAINS`) creates an account
+([access-requests.md](access-requests.md)). Any other first sign-in creates
+nothing and sets no session: the callback answers `303` to
+`/?access=not_approved`, the landing page with the Request access form, and
+drops any copy intent or pending MCP authorization. An existing account is
+never checked. The same rule refuses a native bearer token for an unknown
+account with `403 forbidden`.
 
 ### Caching
 

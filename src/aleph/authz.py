@@ -35,7 +35,28 @@ def is_admin(user: User, settings: Settings) -> bool:
     """
     if user.acting_by_api_key:
         return False
-    if not user.email or "@" not in user.email:
+    return _is_admin_email(user.email, settings)
+
+
+def may_create_account(email: str | None, settings: Settings) -> bool:
+    """Whether a first sign-in with this verified ``email`` may create an account.
+
+    Request access (docs/access-requests.md): sign-up is closed. Only an email
+    in ``ALLOWED_EMAILS`` (``*`` admits anyone) or in an admin domain gets a new
+    account; everyone else is sent to the landing page to Request access. An
+    existing account is never checked, so it keeps its access. A missing
+    email (the provider dropped an unverified one) is admitted only by ``*``.
+    """
+    allowed = settings.allowed_email_set
+    if "*" in allowed:
+        return True
+    if not email:
         return False
-    domain = user.email.rsplit("@", 1)[1].lower()
+    return email.strip().lower() in allowed or _is_admin_email(email, settings)
+
+
+def _is_admin_email(email: str | None, settings: Settings) -> bool:
+    if not email or "@" not in email:
+        return False
+    domain = email.rsplit("@", 1)[1].lower()
     return domain in settings.admin_email_domain_set

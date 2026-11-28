@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 // the signed-out surfaces (the landing page and sign-in) render. AL-090 adds the W1-W8 user-journey specs beside
 // this file (tagged @w1..@w8) against the same harness + stub model.
 
-test("@smoke shows an anonymous visitor the landing page, with sign-up as the way in", async ({
+test("@smoke shows an anonymous visitor the landing page, with Request access as the way in", async ({
   page,
 }) => {
   // The root `beforeLoad` gate resolves the (anonymous) session against the real
@@ -15,8 +15,11 @@ test("@smoke shows an anonymous visitor the landing page, with sign-up as the wa
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: /Name a topic\./ })).toBeVisible();
 
-  const signUp = page.getByRole("link", { name: "Start your first path" }).first();
-  await expect(signUp).toHaveAttribute("href", "/auth/login?signup=1");
+  // Sign-up is closed: the way in is an email, stored by the real API.
+  const form = page.getByTestId("request-access-form").first();
+  await form.getByRole("textbox", { name: "Email" }).fill("smoke-visitor@example.test");
+  await form.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByTestId("access-requested")).toContainText("You're on the list.");
 
   // The header's Sign in is the way back for an existing account.
   await page.getByTestId("public-header").getByRole("link", { name: "Sign in" }).click();

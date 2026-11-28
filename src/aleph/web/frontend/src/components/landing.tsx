@@ -1,18 +1,24 @@
 // The landing page: what a visitor without an account sees at `/`. It says what
-// Aleph does and offers one way in, sign-up through the configured provider.
+// Aleph does and offers one way in: Request access, an email form
+// (docs/access-requests.md). Sign-up is closed; an existing account signs in.
 //
 // Every product preview is drawn by the component the app itself uses (the
 // lesson's Markdown renderer with its typeset math, the Quick check, the path
 // rail's lesson marker, the tutor's learner bubble, the public profile's
 // avatar and rows), so a change to those surfaces shows up here as well. The
 // content is example data, labelled as such on the page, from the same Bayes
-// and Rust paths the Storybook world seeds. Nothing here calls the API.
+// and Rust paths the Storybook world seeds. Only the Request access form calls
+// the API.
 
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
-import { AUTH_SIGNUP_PATH, type LessonAttempt, type PathLesson, type QuickCheck } from "../lib/api";
-import { formatProviderLabel, sessionQueryOptions } from "../lib/auth";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
+import {
+  ApiError,
+  type LessonAttempt,
+  type PathLesson,
+  type QuickCheck,
+  requestAccess,
+} from "../lib/api";
 import { levelLabel } from "../lib/onboarding";
 import { AlephGlyph } from "./aleph-logo";
 import { LessonMarker } from "./lesson-marker";
@@ -20,7 +26,7 @@ import { RowChevron, RowTitle } from "./list-row";
 import { Markdown } from "./markdown";
 import { OwnerAvatar } from "./public-profile";
 import { QuickCheckBlock } from "./quick-check";
-import { PRIMARY_CTA_BASE } from "./state-card";
+import { PRIMARY_CTA } from "./state-card";
 import { StreakChip } from "./streak-chip";
 import { LearnerBubble } from "./tutor/tutor-rail";
 import { TUTOR_SUGGESTIONS } from "./tutor/use-tutor-rail";
@@ -34,11 +40,15 @@ const LEDE = "mt-3 text-[15px] leading-7 text-mist [text-wrap:pretty]";
 const CARD = "rounded-lg border border-divider bg-surface";
 const EXAMPLE = "mt-2 text-xs text-slate";
 
+// The sign-in callback sends a first sign-in that may not create an account to
+// `/?access=not_approved` (routers/auth.py).
 export function Landing() {
+  const search = useRouterState({ select: (state) => state.location.searchStr });
+  const notApproved = new URLSearchParams(search).get("access") === "not_approved";
   return (
     <main data-testid="landing">
       <div className={WRAP}>
-        <Hero />
+        <Hero notApproved={notApproved} />
         <HowAPathWorks />
         <Material />
         <Tutor />
@@ -46,7 +56,10 @@ export function Landing() {
         <Connect />
         <section className={SECTION}>
           <h2 className={H2}>What do you want to learn?</h2>
-          <SignUpButton className="mt-5 lg:w-auto lg:min-w-60" />
+          <p className={LEDE}>
+            Aleph is opening to new learners a few at a time. Leave your email to join.
+          </p>
+          <RequestAccessForm className="mt-5" />
           <p className="mt-3 text-sm leading-6 text-slate">
             Works in your browser. On iPhone, add it to your Home Screen for reminders.
           </p>
@@ -67,31 +80,131 @@ export function Landing() {
   );
 }
 
-/** The page's one primary action, used at the top and the foot. */
-function SignUpButton({ className = "" }: { className?: string }) {
+/**
+ * The page's one primary action, at the top and the foot: leave an email. The
+ * answer never says whether the email already asked or has an account.
+ */
+function RequestAccessForm({
+  className = "",
+  autoFocus = false,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+}) {
+  const id = useId();
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setState("sending");
+    setError("");
+    try {
+      await requestAccess(String(form.get("email") ?? ""), String(form.get("website") ?? ""));
+      setState("sent");
+    } catch (failure) {
+      setState("idle");
+      setError(
+        failure instanceof ApiError && failure.status === 422
+          ? "Enter a valid email."
+          : failure instanceof ApiError && failure.status === 429
+            ? failure.message
+            : "Couldn't send that. Try again.",
+      );
+    }
+  }
+
+  if (state === "sent") {
+    return (
+      <output data-testid="access-requested" className={`block text-[15px] leading-7 ${className}`}>
+        <span className="font-semibold">You're on the list.</span>{" "}
+        <span className="text-mist">We'll be in touch when your account is ready.</span>
+      </output>
+    );
+  }
   return (
-    <a href={AUTH_SIGNUP_PATH} className={`${PRIMARY_CTA_BASE} ${className}`}>
-      Start your first path
-    </a>
+    <form
+      data-testid="request-access-form"
+      className={`lg:max-w-[30rem] ${className}`}
+      onSubmit={(event) => void submit(event)}
+    >
+      <label htmlFor={`${id}-email`} className="sr-only">
+        Email
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          id={`${id}-email`}
+          name="email"
+          type="email"
+          required
+          maxLength={320}
+          autoComplete="email"
+          placeholder="you@example.com"
+          // biome-ignore lint/a11y/noAutofocus: only after a refused sign-in, where the form is the next step.
+          autoFocus={autoFocus}
+          className="min-h-12 min-w-0 flex-1 rounded-md border border-faint bg-surface px-3 text-porcelain placeholder:text-slate focus:border-teal focus:outline-none"
+        />
+        {/* Hidden from people; a bot that fills it in is answered but not stored. */}
+        <input
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="absolute -left-[9999px] h-px w-px opacity-0"
+        />
+        <button
+          type="submit"
+          disabled={state === "sending"}
+          className={`${PRIMARY_CTA} sm:!w-auto`}
+        >
+          {state === "sending" ? "Sending…" : "Request access"}
+        </button>
+      </div>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }
 
-function Hero() {
-  const session = useQuery(sessionQueryOptions);
-  const provider = formatProviderLabel(session.data?.provider ?? "auth0");
+const SIGN_IN_LINK = "font-medium text-teal hover:text-teal-bright";
+
+function Hero({ notApproved }: { notApproved: boolean }) {
   return (
     <section className="grid gap-10 pb-10 pt-10 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center lg:gap-16 lg:pb-16 lg:pt-20">
       <div>
-        <h1 className="font-serif text-[2.125rem] font-medium leading-[1.12] tracking-[-0.015em] [text-wrap:balance] lg:text-[3rem] lg:leading-[1.08]">
-          Name a topic. Aleph writes a path that teaches it, one lesson at a time.
-        </h1>
-        <p className="mt-4 text-base leading-7 text-mist [text-wrap:pretty] lg:mt-5 lg:max-w-[34em] lg:text-lg lg:leading-8">
-          Start from a topic, an idea, or something you're already reading: a link, your notes, an
-          arXiv paper. Each lesson is a short read and a Quick check, with a tutor beside it.
-        </p>
-        <SignUpButton className="mt-7 lg:mt-8 lg:w-auto lg:min-w-60" />
+        {notApproved ? (
+          <>
+            <p data-testid="access-not-approved" className="kicker text-teal">
+              Not approved yet
+            </p>
+            <h1 className="mt-3 font-serif text-[2.125rem] font-medium leading-[1.12] tracking-[-0.015em] [text-wrap:balance] lg:text-[3rem] lg:leading-[1.08]">
+              That email doesn't have an Aleph account yet.
+            </h1>
+            <p className="mt-4 text-base leading-7 text-mist [text-wrap:pretty] lg:mt-5 lg:max-w-[34em] lg:text-lg lg:leading-8">
+              Leave it here and we'll be in touch when your account is ready.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-serif text-[2.125rem] font-medium leading-[1.12] tracking-[-0.015em] [text-wrap:balance] lg:text-[3rem] lg:leading-[1.08]">
+              Name a topic. Aleph writes a path that teaches it, one lesson at a time.
+            </h1>
+            <p className="mt-4 text-base leading-7 text-mist [text-wrap:pretty] lg:mt-5 lg:max-w-[34em] lg:text-lg lg:leading-8">
+              Start from a topic, an idea, or something you're already reading: a link, your notes,
+              an arXiv paper. Each lesson is a short read and a Quick check, with a tutor beside it.
+            </p>
+          </>
+        )}
+        <RequestAccessForm className="mt-7 lg:mt-8" autoFocus={notApproved} />
         <p className="mt-3 text-sm leading-6 text-slate">
-          You'll create an account with {provider}. We only read your public profile and email.
+          {notApproved ? "Signed in with the wrong email? " : "Already have an account? "}
+          <Link to="/login" className={SIGN_IN_LINK}>
+            {notApproved ? "Use another email" : "Sign in"}
+          </Link>
         </p>
       </div>
       <div>

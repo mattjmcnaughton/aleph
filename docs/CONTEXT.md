@@ -29,6 +29,7 @@ synonym (say **path**, not "course"; **Quick check**, not "quiz question").
 | --- | --- |
 | **Learner** | A self-directed adult user studying a topic of their choosing. The human. |
 | **Account** | The authenticated identity a learner signs in as; owns their paths and progress. Present from day one. |
+| **Access request** | An email a signed-out visitor left on the landing page to ask for an Account. Stored once per address; it is not an Account and admits no one. A first sign-in creates an Account only for an email in `ALLOWED_EMAILS` or an admin domain; an existing Account never needs approval. (Not "waitlist" or "invite".) |
 | **Topic** | The free-text subject a learner wants to learn (e.g. "Rust ownership", "how US healthcare is paid for"). A generation input: every agent prompt reads it, and it is frozen once the path exists (the outline and lessons since were generated from that exact string). Distinct from the **Path title**, the display label a learner may change afterwards. |
 | **Level** | The learner's self-assessed starting point for a path, chosen at onboarding — one of *new to it · some experience · I work in it*. Scopes generation. |
 | **Path** | A structured learning journey for one topic at one level: an ordered set of units. The top-level thing a learner works through. A learner can have several. (Not "course".) |

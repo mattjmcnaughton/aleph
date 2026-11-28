@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy.exc import IntegrityError
 
 from aleph import events
+from aleph.authz import may_create_account
+from aleph.config import settings
 from aleph.repositories import UserRepository
 
 if TYPE_CHECKING:
@@ -28,15 +30,29 @@ if TYPE_CHECKING:
 _MAX_PROVISION_ATTEMPTS = 5
 
 
+class AccessNotGrantedError(Exception):
+    """A first sign-in whose email is not admitted (docs/access-requests.md).
+
+    No account is created. The web callback sends the visitor to the landing
+    page to Request access; a bearer request is ``403``.
+    """
+
+
 class AuthService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.users = UserRepository(session)
 
     async def sign_in(self, identity: AuthIdentity) -> User:
-        """Provision-or-reuse the account for an OIDC identity, refresh claims."""
+        """Provision-or-reuse the account for an OIDC identity, refresh claims.
+
+        Raises :class:`AccessNotGrantedError` instead of provisioning an email
+        that may not create an account; an existing account is always reused.
+        """
         user = await self.users.get_by_identity(identity.issuer, identity.subject)
         if user is None:
+            if not may_create_account(identity.email, settings):
+                raise AccessNotGrantedError
             return await self._provision(identity)
 
         user.display_name = identity.display_name

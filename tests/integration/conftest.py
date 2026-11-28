@@ -50,6 +50,23 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture(autouse=True)
+def open_sign_up() -> Generator[None]:
+    """Every invented identity may create an account unless a test closes it.
+
+    Production admits only ``ALLOWED_EMAILS`` and admin domains
+    (docs/access-requests.md); the tests sign in as many made-up learners.
+    Restored by hand rather than through ``monkeypatch``, so a test that calls
+    ``monkeypatch.undo()`` for its own reasons keeps sign-up open.
+    """
+    previous = settings.allowed_emails
+    settings.allowed_emails = "*"
+    try:
+        yield
+    finally:
+        settings.allowed_emails = previous
+
+
 @pytest.fixture(scope="session")
 def worker_id() -> str:
     return os.environ.get("PYTEST_XDIST_WORKER", "gw0")

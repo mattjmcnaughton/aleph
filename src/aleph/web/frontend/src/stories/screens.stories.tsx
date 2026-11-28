@@ -111,6 +111,14 @@ export const LandingQuickCheckAnswered: Story = {
   },
 };
 
+export const LandingNotApproved: Story = {
+  name: "Landing — first sign-in not approved yet",
+  args: { url: "/?access=not_approved" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(signedOutWorldSession));
+  },
+};
+
 export const Login: Story = {
   args: { url: "/login" },
   beforeEach: ({ msw }) => {
