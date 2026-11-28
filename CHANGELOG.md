@@ -1,3 +1,10 @@
+# [1.67.0](https://github.com/mattjmcnaughton/aleph/compare/v1.66.1...v1.67.0) (2026-11-28)
+
+
+### Features
+
+* **mcp:** import written paths and expose most of the learner API ([34cb0cb](https://github.com/mattjmcnaughton/aleph/commit/34cb0cbfbcc00360d2e8b9859634aa52c0b58971))
+
 ## [1.66.1](https://github.com/mattjmcnaughton/aleph/compare/v1.66.0...v1.66.1) (2026-11-28)
 
 
