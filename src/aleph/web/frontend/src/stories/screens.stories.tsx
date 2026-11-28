@@ -13,6 +13,7 @@ import {
   resetApiKeys,
 } from "../mocks/api-keys";
 import { configureBeats, resetBeats, seedBeat } from "../mocks/beats";
+import { PROVISIONED_KEY, configureModelKey, resetModelKey } from "../mocks/model-key";
 import { EXAMPLE_IDEA, EXAMPLE_QUESTIONS, configurePathDrafts } from "../mocks/path-drafts";
 import { configurePaths, resetPaths } from "../mocks/paths";
 import { configureProgress, zeroActivity } from "../mocks/progress";
@@ -565,6 +566,42 @@ export const ApiKeysEmpty: Story = {
   beforeEach: ({ msw }) => {
     resetApiKeys();
     msw.use(sessionHandler(apiKeysSession));
+  },
+};
+
+const modelKeySession: AuthSession = {
+  authenticated: true,
+  provider: "keycloak",
+  user: {
+    ...(worldSession.user as AuthUser),
+    feature_flags: { ...(worldSession.user as AuthUser).feature_flags, model_keys: true },
+  },
+};
+
+export const ModelKeyNone: Story = {
+  name: "Settings — AI key, none yet",
+  args: { url: "/settings/model-key" },
+  beforeEach: ({ msw }) => {
+    resetModelKey();
+    msw.use(sessionHandler(modelKeySession));
+  },
+};
+
+export const ModelKeyOwn: Story = {
+  name: "Settings — AI key, own key",
+  args: { url: "/settings/model-key" },
+  beforeEach: ({ msw }) => {
+    configureModelKey({ source: "own", hint: "7f3a", limit_usd: null, limit_reset: null });
+    msw.use(sessionHandler(modelKeySession));
+  },
+};
+
+export const ModelKeyProvisioned: Story = {
+  name: "Settings — AI key, provided with a limit",
+  args: { url: "/settings/model-key" },
+  beforeEach: ({ msw }) => {
+    configureModelKey(PROVISIONED_KEY);
+    msw.use(sessionHandler(modelKeySession));
   },
 };
 

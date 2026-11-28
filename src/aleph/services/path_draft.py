@@ -32,6 +32,7 @@ from aleph.agents.path_draft import (
 from aleph.config import Settings
 from aleph.config import settings as global_settings
 from aleph.services.about_you import get_about_you
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.openrouter import resolve_model
 
 if TYPE_CHECKING:
@@ -78,7 +79,11 @@ class PathDraftService:
             about_you=await get_about_you(session, user_id),
         )
         return await self._run(
-            build_path_draft_agent(), build_path_draft_prompt(deps), deps, "draft"
+            build_path_draft_agent(),
+            build_path_draft_prompt(deps),
+            deps,
+            "draft",
+            user_id,
         )
 
     async def questions(
@@ -98,18 +103,27 @@ class PathDraftService:
             about_you=await get_about_you(session, user_id),
         )
         return await self._run(
-            build_interview_agent(), build_interview_prompt(deps), deps, "questions"
+            build_interview_agent(),
+            build_interview_prompt(deps),
+            deps,
+            "questions",
+            user_id,
         )
 
     async def _run[D, O](
-        self, agent: Agent[D, O], prompt: str, deps: D, kind: str
+        self, agent: Agent[D, O], prompt: str, deps: D, kind: str, user_id: uuid.UUID
     ) -> O:
         try:
             async with asyncio.timeout(self._config.generation_timeout_seconds):
                 result = await agent.run(
                     prompt,
                     deps=deps,
-                    model=self._resolve_model(self._config.model_default),
+                    model=await resolve_for_user(
+                        self._resolve_model,
+                        self._config.model_default,
+                        user_id,
+                        config=self._config,
+                    ),
                 )
         except Exception as exc:  # noqa: BLE001 - any provider error is a failed run
             logger.exception("path_draft_failed", kind=kind)

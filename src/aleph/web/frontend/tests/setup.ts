@@ -6,6 +6,7 @@ import { resetApiKeys } from "../src/mocks/api-keys";
 import { resetBeats } from "../src/mocks/beats";
 import { resetFlowCelebrations } from "../src/lib/flow-celebration";
 import { resetLessons } from "../src/mocks/lessons";
+import { resetModelKey } from "../src/mocks/model-key";
 import { resetPathDrafts } from "../src/mocks/path-drafts";
 import { resetPaths } from "../src/mocks/paths";
 import { resetProgress } from "../src/mocks/progress";
@@ -38,6 +39,7 @@ afterEach(() => {
   server.resetHandlers();
   resetPaths();
   resetApiKeys();
+  resetModelKey();
   resetPathDrafts();
   resetStartingPoints();
   resetLessons();

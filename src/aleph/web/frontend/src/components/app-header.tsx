@@ -39,6 +39,7 @@ function AccountMenu() {
   const summaryEnabled = useFeatureFlag("learning_summary");
   const publicProfilesEnabled = useFeatureFlag("public_profiles");
   const mcpEnabled = useFeatureFlag("mcp");
+  const modelKeysEnabled = useFeatureFlag("model_keys");
 
   const user = session.data?.authenticated ? session.data.user : null;
   const name = user?.display_name ?? "";
@@ -123,6 +124,16 @@ function AccountMenu() {
               className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
             >
               API keys
+            </Link>
+          ) : null}
+          {modelKeysEnabled ? (
+            <Link
+              to="/settings/model-key"
+              onClick={close}
+              data-testid="account-menu-model-key"
+              className="flex min-h-11 items-center rounded-md px-3 text-sm text-porcelain transition-colors hover:bg-elevated"
+            >
+              AI key
             </Link>
           ) : null}
           {config.data ? (

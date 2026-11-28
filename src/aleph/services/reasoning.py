@@ -38,9 +38,11 @@ from aleph.domains.grading import (
     grade_reasoning,
 )
 from aleph.repositories import ReasoningRepository
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.openrouter import resolve_model
 
 if TYPE_CHECKING:
+    import uuid
     from collections.abc import Callable
 
     from pydantic_ai.models import Model
@@ -241,14 +243,21 @@ class ReasoningService:
         self._config = config
         self._timeout = timeout_seconds
 
-    async def assess(self, deps: ReasoningDeps) -> ReasoningAssessment | None:
+    async def assess(
+        self, deps: ReasoningDeps, user_id: uuid.UUID
+    ) -> ReasoningAssessment | None:
         agent = build_reasoning_grader_agent()
         try:
             async with asyncio.timeout(self._timeout):
                 result = await agent.run(
                     build_reasoning_prompt(deps),
                     deps=deps,
-                    model=self._resolve_model(self._config.model_default),
+                    model=await resolve_for_user(
+                        self._resolve_model,
+                        self._config.model_default,
+                        user_id,
+                        config=self._config,
+                    ),
                 )
         except Exception:  # noqa: BLE001 - any grader error is a failed grading
             logger.exception(
@@ -266,7 +275,9 @@ class ReasoningService:
         reasoning: Reasoning,
     ) -> None:
         """Grade the first round and commit the result (or the failure)."""
-        assessment = await self.assess(_deps(quick_check, attempt, reasoning))
+        assessment = await self.assess(
+            _deps(quick_check, attempt, reasoning), attempt.user_id
+        )
         await ReasoningRepository(session).record_assessment(
             reasoning.id, assessment.model_dump() if assessment else None
         )
@@ -298,7 +309,7 @@ class ReasoningService:
             reasoning,
             FollowUp(question=question, answer=answer),
         )
-        assessment = await self.assess(deps)
+        assessment = await self.assess(deps, attempt.user_id)
         await repo.record_follow_up_assessment(
             reasoning.id, assessment.model_dump() if assessment else None
         )

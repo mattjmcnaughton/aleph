@@ -81,6 +81,8 @@ MATERIAL = "material"
 EXPLAIN_CHECKS = "explain_checks"
 # Starting point: dark (off, on for admins).
 STARTING_POINT = "starting_point"
+# Per-user model keys: fully dark (off for admins too).
+MODEL_KEYS = "model_keys"
 
 LEARNER = AuthIdentity(
     issuer="https://issuer.example.test",
@@ -164,6 +166,7 @@ def _resolved(
     material: bool = False,
     explain_checks: bool = False,
     starting_point: bool = False,
+    model_keys: bool = False,
 ) -> dict[str, bool]:
     """The full resolved map — the session carries **every** registered flag.
 
@@ -194,6 +197,7 @@ def _resolved(
         MATERIAL: material,
         EXPLAIN_CHECKS: explain_checks,
         STARTING_POINT: starting_point,
+        MODEL_KEYS: model_keys,
     }
 
 
@@ -254,6 +258,7 @@ async def test_admin_lists_every_registered_flag(
                 _flag_row(LEARNING_SUMMARY, enabled_default=False),
                 _flag_row(MATERIAL, enabled_default=False),
                 _flag_row(MCP, enabled_default=False),
+                _flag_row(MODEL_KEYS, enabled_default=False),
                 _flag_row(PUBLIC_PROFILES, enabled_default=False),
                 _flag_row(SHAPING, enabled_default=False),
                 _flag_row(STARTING_POINT, enabled_default=False),
@@ -392,6 +397,7 @@ async def test_dark_flags_resolve_on_for_admins(
             _flag_row(LEARNING_SUMMARY, enabled_default=False),
             _flag_row(MATERIAL, enabled_default=False),
             _flag_row(MCP, enabled_default=False),
+            _flag_row(MODEL_KEYS, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
             _flag_row(STARTING_POINT, enabled_default=False),
@@ -431,6 +437,7 @@ async def test_override_flips_a_learner_on_and_clears_idempotently(
             _flag_row(LEARNING_SUMMARY, enabled_default=False),
             _flag_row(MATERIAL, enabled_default=False),
             _flag_row(MCP, enabled_default=False),
+            _flag_row(MODEL_KEYS, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
             _flag_row(STARTING_POINT, enabled_default=False),
@@ -502,6 +509,7 @@ async def test_settings_default_flips_the_flag_without_a_deploy(
             _flag_row(LEARNING_SUMMARY, enabled_default=False),
             _flag_row(MATERIAL, enabled_default=False),
             _flag_row(MCP, enabled_default=False),
+            _flag_row(MODEL_KEYS, enabled_default=False),
             _flag_row(PUBLIC_PROFILES, enabled_default=False),
             _flag_row(SHAPING, enabled_default=False),
             _flag_row(STARTING_POINT, enabled_default=False),

@@ -35,6 +35,7 @@ from aleph.models.lesson import Lesson
 from aleph.models.lesson_visual import LessonVisual
 from aleph.models.material import Material, MaterialSection
 from aleph.models.message import Message
+from aleph.models.model_key import UserModelKey
 from aleph.models.notification_preferences import NotificationPreferences
 from aleph.models.oauth_code import OAuthCode
 from aleph.models.path import Path
@@ -85,5 +86,6 @@ __all__ = [
     "StartingPoint",
     "Unit",
     "User",
+    "UserModelKey",
     "UserFeatureOverride",
 ]

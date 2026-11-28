@@ -187,6 +187,7 @@ from aleph.models import BeatResearchState
 from aleph.repositories import BeatRepository, BriefRepository, NewSource
 from aleph.repositories.users import UserRepository
 from aleph.services.generation import AGENT_LEVEL, usage_tokens
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.notifications import NotificationService, notification_service
 from aleph.services.openrouter import resolve_model
 from aleph.services.rate_limit import build_daily_rate_limiter
@@ -976,10 +977,14 @@ class BriefingService:
                 researcher_run = await build_researcher_agent().run(
                     build_researcher_prompt(researcher_deps),
                     deps=researcher_deps,
-                    model=self._resolve_model(
+                    model=await resolve_for_user(
+                        self._resolve_model,
                         context.model_research
                         if context.model_research is not None
-                        else self._config.model_default
+                        else self._config.model_default,
+                        account_id,
+                        session_factory=self._session_factory,
+                        config=self._config,
                     ),
                 )
                 stats.add_usage(researcher_run)
@@ -1041,10 +1046,14 @@ class BriefingService:
                 analyst_run = await build_analyst_agent().run(
                     build_analyst_prompt(analyst_deps),
                     deps=analyst_deps,
-                    model=self._resolve_model(
+                    model=await resolve_for_user(
+                        self._resolve_model,
                         context.model_brief
                         if context.model_brief is not None
-                        else self._config.model_default
+                        else self._config.model_default,
+                        account_id,
+                        session_factory=self._session_factory,
+                        config=self._config,
                     ),
                 )
                 stats.add_usage(analyst_run)

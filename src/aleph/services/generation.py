@@ -102,6 +102,7 @@ from aleph.services.material import (
     paper_digest_inputs,
     paper_plan,
 )
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.notifications import NotificationService, notification_service
 from aleph.services.openrouter import resolve_model
 from aleph.services.retrieval import (
@@ -566,10 +567,14 @@ class GenerationOrchestrator:
         fence = claim.fence
         account_id = claim.account_id
         agent = build_outline_agent()
-        model = self._resolve_model(
+        model = await resolve_for_user(
+            self._resolve_model,
             claim.model_outline
             if claim.model_outline is not None
-            else self._config.model_default
+            else self._config.model_default,
+            account_id,
+            session_factory=self._session_factory,
+            config=self._config,
         )
         started = time.perf_counter()
         material = claim.material
@@ -1001,10 +1006,14 @@ class GenerationOrchestrator:
             about_you=context.about_you,
             material=context.material,
         )
-        model = self._resolve_model(
+        model = await resolve_for_user(
+            self._resolve_model,
             context.model_lesson
             if context.model_lesson is not None
-            else self._config.model_default
+            else self._config.model_default,
+            context.account_id,
+            session_factory=self._session_factory,
+            config=self._config,
         )
         started = time.perf_counter()
         try:

@@ -10,10 +10,20 @@ deterministic test model (``services/stub_model.py``, §12).
 
 It also preserves the layering rule: agents bind no model, so the binding lives
 here in ``services/`` (which may import config), never in ``agents/``.
+
+**Whose key pays (docs/model-keys.md).** A model is built with the key bound by
+:func:`use_model_key` in the current context, or with the shared
+``OPENROUTER_API_KEY`` when nothing is bound. ``services/model_keys.py`` binds
+a learner's own key around each model call when their ``model_keys`` flag is
+on, or binds a :class:`ModelKeyRequiredError` when they have none, so the call
+fails instead of silently billing the shared key. The stub never needs a key.
 """
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -23,12 +33,50 @@ from aleph.config import STUB_MODEL_ID, settings
 from aleph.services.stub_model import build_stub_model
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from pydantic import SecretStr
     from pydantic_ai.models import Model
 
-# Keyed on (model id, API key) so tests that flip configuration get a matching
-# model. Growth is bounded by the distinct configurations seen in one process —
-# a handful outside of tests.
+# Keyed on (model id, SHA-256 of the API key) so tests that flip configuration
+# get a matching model, and each learner's key gets its own HTTP pool. Cleared
+# past ``_MAX_CACHED`` so rotated keys cannot accumulate.
 _model_cache: dict[tuple[str, str], OpenAIChatModel] = {}
+_MAX_CACHED = 64
+
+
+class ModelKeyRequiredError(Exception):
+    """This learner's model calls need their own key and none can be used.
+
+    The message is safe to show: it never carries a key.
+    """
+
+
+# The key the current context's model calls run on: a learner's key, an error
+# to raise instead of running, or ``None`` for the shared key.
+_bound_key: ContextVar[SecretStr | ModelKeyRequiredError | None] = ContextVar(
+    "model_key", default=None
+)
+
+
+@contextlib.contextmanager
+def use_model_key(
+    key: SecretStr | ModelKeyRequiredError | None,
+) -> Iterator[None]:
+    """Build models inside this block with ``key`` (see the module docstring)."""
+    token = _bound_key.set(key)
+    try:
+        yield
+    finally:
+        _bound_key.reset(token)
+
+
+def _api_key() -> str:
+    bound = _bound_key.get()
+    if isinstance(bound, ModelKeyRequiredError):
+        raise bound
+    return settings.openrouter_api_key if bound is None else bound.get_secret_value()
+
 
 # Display names for the admin model picker (§5.3). Ids outside this map fall back
 # to the raw OpenRouter id — accurate if less pretty, never a blocker.
@@ -51,14 +99,18 @@ def build_openrouter_model(model_name: str) -> OpenAIChatModel:
     """Return a cached OpenRouter-backed model for ``model_name``.
 
     Constructing the model performs no network I/O; the request happens when an
-    agent runs. Callers gate on configuration (an API key) before running.
+    agent runs. Callers gate on configuration (an API key) before running. The
+    key is the one bound by :func:`use_model_key`, else the shared key.
     """
-    key = (model_name, settings.openrouter_api_key)
+    api_key = _api_key()
+    key = (model_name, hashlib.sha256(api_key.encode()).hexdigest())
     model = _model_cache.get(key)
     if model is None:
+        if len(_model_cache) >= _MAX_CACHED:
+            _model_cache.clear()
         model = OpenAIChatModel(
             model_name,
-            provider=OpenRouterProvider(api_key=settings.openrouter_api_key),
+            provider=OpenRouterProvider(api_key=api_key),
         )
         _model_cache[key] = model
     return model

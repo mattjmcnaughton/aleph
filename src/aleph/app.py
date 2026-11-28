@@ -20,6 +20,7 @@ from aleph.routers.v1 import api_keys as v1_api_keys
 from aleph.routers.v1 import beats as v1_beats
 from aleph.routers.v1 import feature_flags as v1_feature_flags
 from aleph.routers.v1 import lessons as v1_lessons
+from aleph.routers.v1 import model_keys as v1_model_keys
 from aleph.routers.v1 import notifications as v1_notifications
 from aleph.routers.v1 import path_drafts as v1_path_drafts
 from aleph.routers.v1 import paths as v1_paths
@@ -119,6 +120,8 @@ def create_app() -> FastAPI:
     app.include_router(oauth.router)
     app.include_router(oauth.consent_router)
     app.include_router(v1_api_keys.router)
+    # Behind the ``model_keys`` flag (docs/model-keys.md).
+    app.include_router(v1_model_keys.router)
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)

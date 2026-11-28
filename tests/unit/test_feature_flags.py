@@ -216,8 +216,21 @@ def test_the_registry_is_exactly_the_registered_flags() -> None:
             "material",
             "explain_checks",
             "starting_point",
+            "model_keys",
         }
     )
+
+
+@pytest.mark.anyio
+async def test_model_keys_is_off_for_admins_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "feature_flag_defaults", "")
+    service = _service(StubFeatureFlagRepository())
+    assert (await service.resolve_for_user(_user()))["model_keys"] is False
+    # Not in the admin baseline: on for an admin, a deploy would cut them off
+    # from every AI feature before they could save a key.
+    assert (await service.resolve_for_user(_admin_user()))["model_keys"] is False
 
 
 @pytest.mark.anyio

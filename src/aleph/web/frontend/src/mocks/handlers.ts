@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw";
 import { API_V1_BASE, AUTH_LOGOUT_PATH, type AuthSession, type AuthUser } from "../lib/api";
 import { accountHandlers } from "./account";
 import { apiKeyHandlers } from "./api-keys";
+import { modelKeyHandlers } from "./model-key";
 import { beatHandlers } from "./beats";
 import { lessonsHandlers } from "./lessons";
 import { ADMIN_MODEL_ALLOWLIST } from "./models";
@@ -105,4 +106,5 @@ export const handlers = [
   ...accountHandlers,
   ...publicHandlers,
   ...apiKeyHandlers,
+  ...modelKeyHandlers,
 ];

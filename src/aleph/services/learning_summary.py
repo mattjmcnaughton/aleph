@@ -45,6 +45,7 @@ from aleph.repositories.learning_summaries import (
     LearningSummaryRepository,
     SummaryFacts,
 )
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.openrouter import resolve_model
 
 if TYPE_CHECKING:
@@ -226,7 +227,13 @@ class LearningSummaryService:
                     result = await agent.run(
                         build_learning_summary_prompt(deps),
                         deps=deps,
-                        model=self._resolve_model(self._config.model_default),
+                        model=await resolve_for_user(
+                            self._resolve_model,
+                            self._config.model_default,
+                            user_id,
+                            session_factory=self._session_factory,
+                            config=self._config,
+                        ),
                     )
                 body = result.output
             except Exception:  # noqa: BLE001 - any provider error is a failed run

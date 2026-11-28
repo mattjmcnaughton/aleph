@@ -1011,6 +1011,26 @@ without an override.
 No product events are emitted for admin flag ops (structlog only): these are
 operator actions, not learner behaviour, and PRD §5.7's event set is unchanged.
 
+## Model key (`/api/v1/model-key`, [model-keys.md](model-keys.md))
+
+The learner's OpenRouter key, which pays for their model calls while their
+`model_keys` flag is on (`404` when off). **Browser session only**: any
+`Authorization` header is `403 browser_session_required`. Writes check the
+origin. The key is accepted once and never returned.
+
+| Route | Does |
+| --- | --- |
+| `GET /api/v1/model-key` | `{source, hint, limit_usd, limit_reset}`: `source` is `own`, `provisioned` or `null`; `hint` is the key's last four characters. |
+| `PUT /api/v1/model-key` | Body `{key}`. Checks the key with OpenRouter (`GET /api/v1/key`), then stores it encrypted, replacing an own key. Returns the same shape as `GET`. |
+| `DELETE /api/v1/model-key` | Removes an own key. Returns the empty shape. |
+| `GET /api/v1/model-key/usage` | Spend read live from OpenRouter: `usd_today`, `usd_week`, `usd_month`, `usd_total`, `limit_usd`, `remaining_usd`, `limit_reset`, or `{source: null}` without a key. |
+
+Refusals carry a `reason` in `error.details`: `model_key_invalid` (422, not an
+`sk-or-` key), `model_key_rejected` (422, OpenRouter refused it, or it is a
+management key), `model_key_provisioned` (409, a provided key can't be changed
+here), `model_key_unreadable` (409), `model_key_unavailable` (502, OpenRouter
+unreachable) and `model_keys_unconfigured` (503, no `MODEL_KEY_ENCRYPTION_KEY`).
+
 ## Content MCP server (`/mcp`)
 
 `POST /mcp` is a stateless Model Context Protocol server, and its tools forward

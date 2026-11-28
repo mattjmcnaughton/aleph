@@ -104,6 +104,7 @@ from aleph.services.lifecycle import (
     ReplyReservation,
     TutorReplyLimiter,
 )
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.openrouter import resolve_model
 from aleph.services.rate_limit import build_daily_rate_limiter
 from aleph.services.sse import sse_event, sse_heartbeat
@@ -531,7 +532,13 @@ class TutorTurnService:
             # that cannot even be constructed (a deployment missing its API key)
             # is an upstream failure, and the learner should be told the tutor is
             # unavailable rather than shown "something went wrong on our side".
-            model = self._resolve_model(turn.model_id)
+            model = await resolve_for_user(
+                self._resolve_model,
+                turn.model_id,
+                turn.account_id,
+                session_factory=self._session_factory,
+                config=self._config,
+            )
             async with (
                 asyncio.timeout(self._config.tutor_reply_timeout),
                 agent.run_stream_events(

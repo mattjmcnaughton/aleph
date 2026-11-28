@@ -2009,7 +2009,9 @@ def test_learner_profile_migration_is_reversible(isolated_database: str) -> None
 
 
 # Tables added after 0030, which every downgrade below 0030 removes too.
-LATER_TABLES = {"starting_points"}
+# 0031_starting_points and 0032_user_model_keys add one table each.
+MODEL_KEYS_TABLE = "user_model_keys"
+LATER_TABLES = {"starting_points", MODEL_KEYS_TABLE}
 
 
 def test_lesson_visuals_migration_downgrades_and_reapplies_cleanly(
@@ -2204,7 +2206,22 @@ def test_starting_points_migration_downgrades_and_reapplies_cleanly(
     assert "starting_points" in tables
 
     run_alembic(database_url, "0030_paper_digests", downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables - {"starting_points"}
+    assert asyncio.run(_tables(database_url)) == tables - LATER_TABLES
+
+    run_alembic(database_url, "head")
+    assert asyncio.run(_tables(database_url)) == tables
+
+
+def test_user_model_keys_migration_downgrades_and_reapplies_cleanly(
+    isolated_database: str,
+) -> None:
+    """0032 adds ``user_model_keys`` and nothing else."""
+    database_url = isolated_database
+    tables = asyncio.run(_tables(database_url))
+    assert MODEL_KEYS_TABLE in tables
+
+    run_alembic(database_url, "0031_starting_points", downgrade=True)
+    assert asyncio.run(_tables(database_url)) == tables - {MODEL_KEYS_TABLE}
 
     run_alembic(database_url, "head")
     assert asyncio.run(_tables(database_url)) == tables

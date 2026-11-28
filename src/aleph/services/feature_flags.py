@@ -135,6 +135,11 @@ class FeatureFlag(StrEnum):
     # Starting point (docs/prds/starting-point.md): the "Check what you know"
     # questions on New path and their routes. Dark: off, on for admins.
     STARTING_POINT = "starting_point"
+    # Per-user model keys (docs/model-keys.md): the learner's own or a
+    # provisioned OpenRouter key pays for their model calls, and Settings shows
+    # it. Fully dark: off for everyone, admins included (not in
+    # ADMIN_DEFAULT_FLAGS). Off -> the shared key, as before.
+    MODEL_KEYS = "model_keys"
 
 
 # Code defaults per flag. Every FeatureFlag member gets an entry here; a flag
@@ -185,6 +190,10 @@ FLAG_DEFAULTS: dict[FeatureFlag, bool] = {
     FeatureFlag.EXPLAIN_CHECKS: True,
     # Off: dark until launched; admins dogfood it via ADMIN_DEFAULT_FLAGS.
     FeatureFlag.STARTING_POINT: False,
+    # Off for everyone, admins too: anyone it is on for loses AI features until
+    # they save a key, which needs MODEL_KEY_ENCRYPTION_KEY first. Turned on per
+    # learner with a ``model_keys`` override (docs/model-keys.md, Rollout).
+    FeatureFlag.MODEL_KEYS: False,
 }
 
 

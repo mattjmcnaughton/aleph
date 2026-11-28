@@ -103,6 +103,17 @@ class Settings(BaseSettings):
     # OpenRouter credential (empty locally / in CI; the stub needs no key).
     openrouter_api_key: str = ""
 
+    # Per-user model keys (docs/model-keys.md; the ``model_keys`` flag). A
+    # Fernet key that encrypts each learner's OpenRouter key at rest; generate
+    # one with ``Fernet.generate_key()``. Empty: saving a key is 503 and nothing
+    # else changes, so startup never needs it.
+    model_key_encryption_key: str = ""
+    # OpenRouter's management (provisioning) key, read only by the admin routes
+    # that create and delete a learner's key with a spend limit. Empty: those
+    # routes are 503.
+    openrouter_management_key: str = ""
+    openrouter_api_url: str = "https://openrouter.ai/api/v1"
+
     # The one app-wide model: outline, lesson, tutor, shaper, research and
     # brief all run on it. An admin's per-request picker override (below) is the
     # only way a single call uses a different model.

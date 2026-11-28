@@ -39,6 +39,7 @@ from aleph.domains.grading import Attempt, Outcome, grade, grade_reasoning
 from aleph.domains.starting_point import StartingPointAnswer, Tier, assess, standing
 from aleph.repositories.starting_points import StartingPointRepository
 from aleph.services.about_you import get_about_you
+from aleph.services.model_keys import resolve_for_user
 from aleph.services.openrouter import resolve_model
 from aleph.services.reasoning import ReasoningService
 
@@ -152,7 +153,12 @@ class StartingPointService:
                 result = await build_starting_point_agent().run(
                     build_starting_point_prompt(deps),
                     deps=deps,
-                    model=self._resolve_model(self._config.model_default),
+                    model=await resolve_for_user(
+                        self._resolve_model,
+                        self._config.model_default,
+                        user_id,
+                        config=self._config,
+                    ),
                 )
         except Exception as exc:  # noqa: BLE001 - any provider error is a failed run
             logger.exception("starting_point_failed")
@@ -172,7 +178,7 @@ class StartingPointService:
         return row
 
     async def _grade_why(
-        self, question: dict[str, Any], selected: int, why: str
+        self, question: dict[str, Any], selected: int, why: str, user_id: uuid.UUID
     ) -> dict[str, Any] | None:
         assessment = await ReasoningService(
             resolve_model_fn=self._resolve_model, config=self._config
@@ -186,7 +192,8 @@ class StartingPointService:
                 misconceptions=tuple(question["misconceptions"]),
                 reasoning=why,
                 ask_follow_up=False,
-            )
+            ),
+            user_id,
         )
         return assessment.model_dump() if assessment else None
 
@@ -219,7 +226,9 @@ class StartingPointService:
         ]
         assessments = await asyncio.gather(
             *(
-                self._grade_why(question, answer.option_index or 0, answer.why or "")
+                self._grade_why(
+                    question, answer.option_index or 0, answer.why or "", row.user_id
+                )
                 for question, answer in to_grade
             )
         )
