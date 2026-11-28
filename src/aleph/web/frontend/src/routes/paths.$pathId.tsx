@@ -172,7 +172,7 @@ function ReadyPath({
 
   return (
     <>
-      <PathTitle key={detail.id} pathId={detail.id} title={detail.title} />
+      <PathTitle key={`title-${detail.id}`} pathId={detail.id} title={detail.title} />
       {detail.source ? (
         <CopyCredit kind="path" source={{ ...detail.source, id: detail.source.path_id }} />
       ) : null}
@@ -217,8 +217,9 @@ function ReadyPath({
         </>
       ) : null}
 
-      {/* `key` remounts the card per path, like the title above. */}
-      <TeachingStyleCard key={detail.id} detail={detail} />
+      {/* `key` remounts the card per path, like the title above. Sibling keys
+          must differ, so each carries its own prefix. */}
+      <TeachingStyleCard key={`style-${detail.id}`} detail={detail} />
 
       <ol data-testid="path-rail" className="mt-10 space-y-10">
         {numberUnits(mergeProposalIntoOutline(detail.units, ghostProposal)).map(
