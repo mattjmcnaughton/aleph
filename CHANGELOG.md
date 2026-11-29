@@ -1,3 +1,10 @@
+# [1.69.0](https://github.com/mattjmcnaughton/aleph/compare/v1.68.0...v1.69.0) (2026-11-29)
+
+
+### Features
+
+* **report-bug:** file bug, idea and fix notes from any screen ([6d2ce0b](https://github.com/mattjmcnaughton/aleph/commit/6d2ce0b5cfff771ea66c2b0cfcb77272eb8e8ed1))
+
 # [1.68.0](https://github.com/mattjmcnaughton/aleph/compare/v1.67.0...v1.68.0) (2026-11-28)
 
 
