@@ -1,3 +1,10 @@
+# [1.70.0](https://github.com/mattjmcnaughton/aleph/compare/v1.69.0...v1.70.0) (2026-11-29)
+
+
+### Features
+
+* remove feature flags and run AI only on learners' own keys ([8fc3387](https://github.com/mattjmcnaughton/aleph/commit/8fc3387e741cab09ee32a8f6b4d6d3be734d9865))
+
 # [1.69.0](https://github.com/mattjmcnaughton/aleph/compare/v1.68.0...v1.69.0) (2026-11-29)
 
 
