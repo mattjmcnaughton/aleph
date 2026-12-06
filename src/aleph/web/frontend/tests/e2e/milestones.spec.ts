@@ -38,6 +38,7 @@ for (const days of [100, 500, 1000]) {
               is_admin: false,
               model_allowlist: [],
               has_model_key: true,
+              has_search_key: true,
             },
           };
         else if (pathname.endsWith("/complete")) {

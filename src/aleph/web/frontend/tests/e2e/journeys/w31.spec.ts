@@ -37,7 +37,7 @@
 // (Skipped) through the same gate (`filter_new` on an empty findings list
 // admits nothing, exactly as it would on a batch the gate rejected).
 //
-// **No live network** (`EXA_API_KEY` unset — see `w29.spec.ts`'s own header)
+// **No live network** (a stub retriever — see `w29.spec.ts`'s own header)
 // and **the polling path is exercised for real**: this spec deploys through
 // the real form and waits — through the Beat view's own live poll ALONE, no
 // reload rescue (`fixtures/beats.ts::waitForBeatEntry`; see its own module

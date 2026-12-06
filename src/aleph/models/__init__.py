@@ -45,6 +45,7 @@ from aleph.models.quick_check import QuickCheck
 from aleph.models.reasoning import Reasoning
 from aleph.models.reminder_scan_progress import ReminderScanProgress
 from aleph.models.reminder_send import ReminderSend
+from aleph.models.search_key import UserSearchKey
 from aleph.models.starting_point import StartingPoint
 from aleph.models.unit import Unit
 from aleph.models.users import User
@@ -90,4 +91,5 @@ __all__ = [
     "Unit",
     "User",
     "UserModelKey",
+    "UserSearchKey",
 ]

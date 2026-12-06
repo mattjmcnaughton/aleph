@@ -3,6 +3,7 @@ import { API_V1_BASE, AUTH_LOGOUT_PATH, type AuthSession, type AuthUser } from "
 import { accountHandlers } from "./account";
 import { apiKeyHandlers } from "./api-keys";
 import { modelKeyHandlers } from "./model-key";
+import { searchKeyHandlers } from "./search-key";
 import { beatHandlers } from "./beats";
 import { lessonsHandlers } from "./lessons";
 import { ADMIN_MODEL_ALLOWLIST } from "./models";
@@ -32,6 +33,7 @@ export const learnerUser: AuthUser = {
   is_admin: false,
   model_allowlist: [],
   has_model_key: true,
+  has_search_key: true,
 };
 
 export const authenticatedSession: AuthSession = {
@@ -45,6 +47,13 @@ export const noModelKeySession: AuthSession = {
   authenticated: true,
   provider: "keycloak",
   user: { ...learnerUser, has_model_key: false },
+};
+
+/** A learner with an OpenRouter key but no Exa key: everything but web search. */
+export const noSearchKeySession: AuthSession = {
+  authenticated: true,
+  provider: "keycloak",
+  user: { ...learnerUser, has_search_key: false },
 };
 
 /**
@@ -63,6 +72,7 @@ export const adminUser: AuthUser = {
   is_admin: true,
   model_allowlist: [...ADMIN_MODEL_ALLOWLIST],
   has_model_key: true,
+  has_search_key: true,
 };
 
 export const adminSession: AuthSession = {
@@ -104,4 +114,5 @@ export const handlers = [
   ...publicHandlers,
   ...apiKeyHandlers,
   ...modelKeyHandlers,
+  ...searchKeyHandlers,
 ];

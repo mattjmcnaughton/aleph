@@ -2018,15 +2018,17 @@ def test_learner_profile_migration_is_reversible(isolated_database: str) -> None
 
 # Tables added after 0030, which every downgrade below 0030 removes too.
 # 0031_starting_points, 0032_user_model_keys, 0035_access_requests and
-# 0034_bug_reports add one table each.
+# 0034_bug_reports and 0036_user_search_keys add one table each.
 MODEL_KEYS_TABLE = "user_model_keys"
 ACCESS_REQUESTS_TABLE = "access_requests"
 BUG_REPORTS_TABLE = "bug_reports"
+SEARCH_KEYS_TABLE = "user_search_keys"
 LATER_TABLES = {
     "starting_points",
     MODEL_KEYS_TABLE,
     ACCESS_REQUESTS_TABLE,
     BUG_REPORTS_TABLE,
+    SEARCH_KEYS_TABLE,
 }
 
 
@@ -2249,6 +2251,7 @@ def test_user_model_keys_migration_downgrades_and_reapplies_cleanly(
         MODEL_KEYS_TABLE,
         ACCESS_REQUESTS_TABLE,
         BUG_REPORTS_TABLE,
+        SEARCH_KEYS_TABLE,
     }
 
     run_alembic(database_url, "head")
@@ -2268,6 +2271,7 @@ def test_access_requests_migration_downgrades_and_reapplies_cleanly(
     assert _without_flags(asyncio.run(_tables(database_url))) == tables - {
         ACCESS_REQUESTS_TABLE,
         BUG_REPORTS_TABLE,
+        SEARCH_KEYS_TABLE,
     }
     assert asyncio.run(_columns(database_url, "users")) == users
 
@@ -2285,7 +2289,8 @@ def test_bug_reports_migration_downgrades_and_reapplies_cleanly(
 
     run_alembic(database_url, "0035_access_requests", downgrade=True)
     assert _without_flags(asyncio.run(_tables(database_url))) == tables - {
-        BUG_REPORTS_TABLE
+        BUG_REPORTS_TABLE,
+        SEARCH_KEYS_TABLE,
     }
 
     run_alembic(database_url, "head")
@@ -2301,7 +2306,24 @@ def test_drop_feature_flags_migration_downgrades_and_reapplies_cleanly(
     assert FLAGS_TABLE not in tables
 
     run_alembic(database_url, BEFORE_FLAG_DROP, downgrade=True)
-    assert asyncio.run(_tables(database_url)) == tables | {FLAGS_TABLE}
+    assert asyncio.run(_tables(database_url)) == (tables - {SEARCH_KEYS_TABLE}) | {
+        FLAGS_TABLE
+    }
+
+    run_alembic(database_url, "head")
+    assert asyncio.run(_tables(database_url)) == tables
+
+
+def test_user_search_keys_migration_downgrades_and_reapplies_cleanly(
+    isolated_database: str,
+) -> None:
+    """0036 adds ``user_search_keys`` and nothing else."""
+    database_url = isolated_database
+    tables = asyncio.run(_tables(database_url))
+    assert SEARCH_KEYS_TABLE in tables
+
+    run_alembic(database_url, "0033_drop_feature_flags", downgrade=True)
+    assert asyncio.run(_tables(database_url)) == tables - {SEARCH_KEYS_TABLE}
 
     run_alembic(database_url, "head")
     assert asyncio.run(_tables(database_url)) == tables

@@ -39,6 +39,7 @@ from aleph.authz import is_admin
 from aleph.config import settings
 from aleph.db import get_session
 from aleph.dependencies import get_current_user, require_same_origin
+from aleph.domains.material import MaterialKind
 from aleph.domains.progression import resume_path
 from aleph.dtos.account import SharedDTO
 from aleph.dtos.material import MaterialDTO
@@ -66,14 +67,13 @@ from aleph.repositories import (
     PathRepository,
 )
 from aleph.routers.v1.model_keys import ModelKeyRequired
-from aleph.services import path_import
+from aleph.services import path_import, search_keys
 from aleph.services.generation import generation_orchestrator
 from aleph.services.material import (
     MaterialItem,
     MaterialSnapshot,
     MaterialUnreadableError,
     default_paper_reader,
-    default_reader,
     failure_details,
     read_snapshot,
 )
@@ -242,6 +242,18 @@ async def create_path(
     # Credit only (Public profiles TDD D7): kept when the source is public now,
     # otherwise dropped and the create goes ahead exactly as without it.
     credit = await PublicProfileService(session).path_credit(body.source_path_id)
+    # Web search and reading links run on the learner's own Exa key: without
+    # one, refuse them up front rather than create a path that can't use them.
+    # arXiv papers are read from arXiv itself, so they need no Exa key.
+    if (
+        body.search_outline
+        or body.search_lessons
+        or any(
+            item.kind in (MaterialKind.ARTICLE, MaterialKind.DOCS)
+            for item in body.material or ()
+        )
+    ):
+        await search_keys.require_key(session, user)
     material = await _read_material(body, user, session)
     path = await generation_orchestrator.create_path(
         user_id=user.id,
@@ -276,7 +288,10 @@ async def _read_material(
     ]
     try:
         return await read_snapshot(
-            items, body.material_mode, default_reader(), default_paper_reader()
+            items,
+            body.material_mode,
+            await search_keys.material_reader_for_user(session, user.id),
+            default_paper_reader(),
         )
     except MaterialUnreadableError as exc:
         raise HTTPException(

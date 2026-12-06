@@ -6,7 +6,7 @@ import { type MaterialDraft, toInput } from "../components/material-items";
 import { fillEmptyFields, parseFrom } from "../lib/public-profiles";
 import { AboutYouApplies } from "../components/about-you-applies";
 import { ModelPicker } from "../components/model-picker";
-import { ModelKeyPrompt } from "../components/model-key-prompt";
+import { ModelKeyPrompt, SearchKeyPrompt } from "../components/model-key-prompt";
 import { announcePathCreated } from "../components/push-lifecycle";
 import { Breadcrumbs } from "../components/breadcrumbs";
 import { CopyCredit } from "../components/public-profile";
@@ -23,6 +23,7 @@ import {
   type PathDraft,
   createPath,
   isModelKeyRequired,
+  isSearchKeyRequired,
   isNotFound,
   isPathStatusTerminal,
   isRateLimited,
@@ -177,6 +178,8 @@ function NewPath() {
   const session = useQuery(sessionQueryOptions).data;
   const user = session?.authenticated ? session.user : null;
   const isAdmin = user?.is_admin ?? false;
+  // Web search runs only on the learner's own Exa key (docs/model-keys.md).
+  const hasSearchKey = user?.has_search_key ?? true;
   const modelAllowlist = user?.model_allowlist ?? [];
 
   const createMutation = useMutation({
@@ -242,8 +245,8 @@ function NewPath() {
         level,
         guidance,
         teachingStyle,
-        searchOutline,
-        searchLessons,
+        searchOutline: hasSearchKey && searchOutline,
+        searchLessons: hasSearchKey && searchLessons,
         modelOutline,
         modelLesson,
         sourcePathId: source?.id,
@@ -277,10 +280,13 @@ function NewPath() {
   // to the generic surface, so no failed create is ever silent.
   // No OpenRouter key: the prompt to add one, not a generic failure.
   const keyRequired = createMutation.isError && isModelKeyRequired(createMutation.error);
+  // Web search or a linked page asked for without an Exa key.
+  const searchKeyRequired = createMutation.isError && isSearchKeyRequired(createMutation.error);
   const createFailed =
     createMutation.isError &&
     !rateLimited &&
     !keyRequired &&
+    !searchKeyRequired &&
     !modelRejected &&
     failedMaterial === null;
 
@@ -386,6 +392,8 @@ function NewPath() {
           }
           rateLimited={rateLimited}
           keyRequired={keyRequired}
+          searchKeyRequired={searchKeyRequired}
+          searchAvailable={hasSearchKey}
           errored={createFailed}
           // Assembled here rather than relayed as eight props the form only
           // forwards: the picker's state and its error live in this component,
@@ -462,6 +470,10 @@ interface FormProps {
   rateLimited: boolean;
   /** The create was refused for want of an OpenRouter key. */
   keyRequired: boolean;
+  /** The create was refused for want of an Exa key (search or a linked page). */
+  searchKeyRequired: boolean;
+  /** False without an Exa key: the web search toggles are off and say why. */
+  searchAvailable: boolean;
   errored: boolean;
   /**
    * The admin model picker (§5.3/D14), already assembled by the caller — it
@@ -492,6 +504,8 @@ function OnboardingForm({
   startingPoint,
   rateLimited,
   keyRequired,
+  searchKeyRequired,
+  searchAvailable,
   errored,
   modelPicker,
   compact = false,
@@ -499,6 +513,7 @@ function OnboardingForm({
   return (
     <form className={compact ? "mt-5" : "mt-8"} onSubmit={onSubmit} noValidate>
       {keyRequired ? <ModelKeyPrompt spacing="mb-5" /> : null}
+      {searchKeyRequired ? <SearchKeyPrompt spacing="mb-5" /> : null}
       {rateLimited ? (
         <p
           data-testid="onboarding-ratelimit"
@@ -582,25 +597,33 @@ function OnboardingForm({
       <fieldset className="mt-6" aria-describedby="onboarding-search-help">
         <legend className="text-sm font-medium text-porcelain">Web search</legend>
         <p id="onboarding-search-help" className="mt-1 text-sm leading-6 text-mist">
-          Optional. Search adds time to generation. These settings are fixed at creation.
+          {searchAvailable
+            ? "Optional. Search adds time to generation. These settings are fixed at creation."
+            : "Web search runs on your own Exa key. Add one in Settings → AI key to turn it on."}
         </p>
-        <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm">
+        <label
+          className={`mt-3 flex min-h-11 items-center justify-between gap-4 text-sm ${searchAvailable ? "cursor-pointer" : "text-mist"}`}
+        >
           <span>Search the web for the outline</span>
           <input
             type="checkbox"
             name="search_outline"
-            className="h-5 w-5 accent-teal"
-            checked={searchOutline}
+            className="h-5 w-5 accent-teal disabled:opacity-50"
+            disabled={!searchAvailable}
+            checked={searchAvailable && searchOutline}
             onChange={(event) => onSearchOutlineChange(event.target.checked)}
           />
         </label>
-        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm">
+        <label
+          className={`flex min-h-11 items-center justify-between gap-4 text-sm ${searchAvailable ? "cursor-pointer" : "text-mist"}`}
+        >
           <span>Search the web for lessons</span>
           <input
             type="checkbox"
             name="search_lessons"
-            className="h-5 w-5 accent-teal"
-            checked={searchLessons}
+            className="h-5 w-5 accent-teal disabled:opacity-50"
+            disabled={!searchAvailable}
+            checked={searchAvailable && searchLessons}
             onChange={(event) => onSearchLessonsChange(event.target.checked)}
           />
         </label>

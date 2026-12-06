@@ -21,7 +21,8 @@ and every test here is `@pytest.mark.external`, reachable only through
 `just test-external`.
 
 **Marker convention (this directory's contract, restated):** every test is
-**keyless-safe** — it skips cleanly when `EXA_API_KEY` is unset, so
+**keyless-safe** — it skips cleanly when `EXA_API_KEY` (the developer's own key,
+read from the environment only by this file; the app has no such setting) is unset, so
 `just test-external` never hangs or spends money without credentials present.
 
 **Not exercised here.** Field *mapping* correctness (url/title/publisher/
@@ -50,6 +51,7 @@ used to build the adapter, not a third-party pricing page.
 
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 
 import pytest
@@ -69,17 +71,18 @@ _LIVE_QUERY = "artificial intelligence industry news"
 # article body comfortably clears it. Conservative on purpose — the point is
 # to catch "Exa gave us a teaser", not to demand a minimum article length.
 _SNIPPET_LENGTH_CEILING = 500
+_EXA_KEY = os.environ.get("EXA_API_KEY", "")
 
 
 @pytest.mark.external
 @pytest.mark.anyio
 async def test_live_exa_search_returns_usable_text_and_a_published_date() -> None:
     """PRD §4.4's first two retrieval requirements, against the real API."""
-    if not settings.exa_api_key:
+    if not _EXA_KEY:
         pytest.skip("EXA_API_KEY is unset; skipping live Exa contract test")
 
     retriever = ExaRetriever(
-        settings.exa_api_key,
+        _EXA_KEY,
         max_documents=settings.brief_retrieval_max_documents,
     )
 
@@ -120,12 +123,12 @@ async def test_live_exa_search_returns_usable_text_and_a_published_date() -> Non
 async def test_live_exa_search_since_filter_actually_filters() -> None:
     """PRD §4.4's third requirement: `since` must genuinely constrain
     results, not merely appear in the request payload."""
-    if not settings.exa_api_key:
+    if not _EXA_KEY:
         pytest.skip("EXA_API_KEY is unset; skipping live Exa contract test")
 
     since = date.today() - timedelta(days=7)
     retriever = ExaRetriever(
-        settings.exa_api_key,
+        _EXA_KEY,
         max_documents=settings.brief_retrieval_max_documents,
     )
 

@@ -35,6 +35,10 @@ class UserDTO(BaseModel):
     # False: AI features answer ``409 model_key_required`` and the client
     # prompts them to add one in Settings → AI key.
     has_model_key: bool = False
+    # Whether the learner has an Exa key Aleph can use (docs/model-keys.md).
+    # False: web search (Beats, path search, reading links) answers
+    # ``409 search_key_required`` and the client says it needs an Exa key.
+    has_search_key: bool = False
 
 
 class SessionDTO(BaseModel):

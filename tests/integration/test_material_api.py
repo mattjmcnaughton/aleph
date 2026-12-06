@@ -60,9 +60,11 @@ def prompts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(
         gen_module.generation_orchestrator, "_resolve_model", lambda _id: model
     )
-    monkeypatch.setattr(
-        "aleph.routers.v1.paths.default_reader", lambda: StubMaterialReader()
-    )
+
+    async def reader(*_args: object) -> StubMaterialReader:
+        return StubMaterialReader()
+
+    monkeypatch.setattr("aleph.services.search_keys.material_reader_for_user", reader)
     return seen
 
 

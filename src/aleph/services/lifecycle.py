@@ -55,16 +55,10 @@ of work (strong ref, shutdown-cancelled, self-healing via stale recovery) as
 outline/lesson generation, so it needs no second registry, only a second
 semaphore. **This was the only change AL-521 made to this module.**
 
-**A later ticket adds the retriever itself** (the AL-521/AL-523 handoff gap:
-AL-521 shipped ``briefing_service`` bound to ``_UnconfiguredRetriever`` on
-purpose and recorded production wiring as belonging elsewhere; AL-523 shipped
-``ExaRetriever`` under a brief that said "nothing above the seam changes" and
-recorded the wiring as belonging elsewhere too — so nothing ever bound one).
-:meth:`GenerationLifecycle.start` now passes a live ``ExaRetriever`` to
-``briefing_service.bind_runtime`` when ``EXA_API_KEY`` is configured, and
-``None`` (no rebind — the loud ``_UnconfiguredRetriever`` default stays
-bound, TDD §5.7) when it is not, so startup still succeeds without the key
-(TDD §12) and a Beat's research fails visibly rather than silently either way.
+**No retriever is bound here.** Web search runs on each learner's own Exa key
+(``services/search_keys.py``), so ``briefing_service`` and the orchestrator
+build an ``ExaRetriever`` per run from the owner's key, and a learner without
+one has no web search. Tests and the e2e harness still bind a fake.
 """
 
 from __future__ import annotations
@@ -86,7 +80,6 @@ from aleph.db import new_session
 from aleph.repositories import PathRepository
 from aleph.services.briefing import briefing_service
 from aleph.services.learning_summary import learning_summary_service
-from aleph.services.retrieval import GENERATION_SEARCH_MAX_DOCUMENTS, ExaRetriever
 
 if TYPE_CHECKING:
     import uuid
@@ -98,7 +91,6 @@ if TYPE_CHECKING:
 
     from aleph.config import Settings
     from aleph.services.generation import GenerationOrchestrator
-    from aleph.services.retrieval import Retriever
 
     SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 
@@ -437,43 +429,6 @@ class GenerationLifecycle:
         self._research_semaphore = asyncio.Semaphore(
             config.max_concurrent_brief_research
         )
-        # The AL-521/AL-523 handoff gap this ticket closes: neither ticket's
-        # brief owned wiring a live ``Retriever`` into production, so nothing
-        # ever did — ``briefing_service`` shipped permanently bound to
-        # ``_UnconfiguredRetriever`` (its loud raise), and every Beat research
-        # run failed at the first retrieval step. Constructing ``ExaRetriever``
-        # needs no I/O (it only stores its args, TDD D6), so — like the two
-        # semaphores above — it is safe to build here, at app-assembly time.
-        # ``None`` when ``EXA_API_KEY`` is unset (TDD §12: startup must still
-        # succeed) — :meth:`start` then passes ``retriever=None`` through to
-        # ``bind_runtime``, which leaves ``_UnconfiguredRetriever`` bound so
-        # research fails visibly (§5.7) instead of silently.
-        #
-        # A SINGLE ``ExaRetriever`` for the whole process's lifetime is
-        # correct: ``since`` (the Beat's period start) no longer lives on the
-        # instance — an earlier version of this constructor took it as a
-        # constructor argument, which only produced the right per-Beat date
-        # filter if a fresh instance were built per Beat, and nothing did.
-        # It now rides ``Retriever.search(queries, *, since)`` on every call,
-        # sourced from ``QueryPlan.since`` (``retrieve()`` in
-        # ``services/retrieval.py``), so one shared instance genuinely is the
-        # right shape — no per-Beat construction needed here or anywhere else.
-        self._research_retriever: Retriever | None = (
-            ExaRetriever(
-                api_key=config.exa_api_key,
-                max_documents=config.brief_retrieval_max_documents,
-            )
-            if config.exa_api_key
-            else None
-        )
-        self._generation_retriever: Retriever | None = (
-            ExaRetriever(
-                api_key=config.exa_api_key,
-                max_documents=GENERATION_SEARCH_MAX_DOCUMENTS,
-            )
-            if config.exa_api_key
-            else None
-        )
         self._reconciler = Reconciler(
             orchestrator,
             registry=self._registry,
@@ -505,19 +460,14 @@ class GenerationLifecycle:
         self._orchestrator.bind_runtime(
             spawn=self._registry.spawn,
             model_slot=lambda: self._semaphore,
-            retriever=self._generation_retriever,
         )
         # D14: the SAME registry (background research is cancelled/self-heals
         # exactly like generation, TDD §2), but its OWN semaphore — never
         # ``self._semaphore`` — so a spike of Beat research can never queue
-        # behind, or starve, lesson generation. ``retriever`` is the AL-521/
-        # AL-523 handoff gap this ticket closes: a live ``ExaRetriever`` when
-        # ``EXA_API_KEY`` is configured, or ``None`` (no rebind — the loud
-        # ``_UnconfiguredRetriever`` stays bound) when it is not.
+        # behind, or starve, lesson generation.
         briefing_service.bind_runtime(
             spawn=self._registry.spawn,
             model_slot=lambda: self._research_semaphore,
-            retriever=self._research_retriever,
         )
         # A Learning summary is generation work: same registry, same bound.
         learning_summary_service.bind_runtime(

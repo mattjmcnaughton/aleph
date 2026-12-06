@@ -8,16 +8,55 @@ import { Link } from "@tanstack/react-router";
 // wherever an AI action is refused for that reason. It never hides a screen:
 // reading existing paths, lessons and Briefs works without a key.
 
+interface PromptProps {
+  testid?: string;
+  spacing?: string;
+  /** Announce it (a refused action); off for a standing notice. */
+  alert?: boolean;
+}
+
 export function ModelKeyPrompt({
   testid = "model-key-required",
   spacing = "mt-4",
   alert = true,
-}: {
-  testid?: string;
-  spacing?: string;
-  /** Announce it (a refused action); off for the standing app-wide notice. */
-  alert?: boolean;
-}) {
+}: PromptProps) {
+  return (
+    <KeyPrompt
+      testid={testid}
+      spacing={spacing}
+      alert={alert}
+      title="Add your OpenRouter key to use Aleph's AI."
+      body="New paths, the Tutor and Briefs run on it. What you already have stays readable."
+    />
+  );
+}
+
+// Web search (Beats, searching while a path is written, reading linked
+// articles and docs sites) runs only on the learner's own Exa key. Without one
+// those are off; everything else works.
+export function SearchKeyPrompt({
+  testid = "search-key-required",
+  spacing = "mt-4",
+  alert = true,
+}: PromptProps) {
+  return (
+    <KeyPrompt
+      testid={testid}
+      spacing={spacing}
+      alert={alert}
+      title="Web search needs your Exa key."
+      body="Beats, searching the web for a path and reading linked pages run on it. Everything else works without one."
+    />
+  );
+}
+
+function KeyPrompt({
+  testid,
+  spacing,
+  alert,
+  title,
+  body,
+}: Required<PromptProps> & { title: string; body: string }) {
   return (
     <section
       data-testid={testid}
@@ -25,12 +64,8 @@ export function ModelKeyPrompt({
       className={`${spacing} flex flex-col gap-3 rounded-lg border border-teal/40 bg-teal/10 px-4 py-3 text-left sm:flex-row sm:items-center sm:justify-between`}
     >
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-porcelain">
-          Add your OpenRouter key to use Aleph's AI.
-        </p>
-        <p className="mt-0.5 text-sm leading-6 text-mist">
-          New paths, the Tutor and Briefs run on it. What you already have stays readable.
-        </p>
+        <p className="text-sm font-semibold text-porcelain">{title}</p>
+        <p className="mt-0.5 text-sm leading-6 text-mist">{body}</p>
       </div>
       <Link
         to="/settings/model-key"

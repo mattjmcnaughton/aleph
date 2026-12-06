@@ -13,6 +13,7 @@ const signedIn: AuthSession = {
     is_admin: false,
     model_allowlist: [],
     has_model_key: true,
+    has_search_key: true,
   },
 };
 

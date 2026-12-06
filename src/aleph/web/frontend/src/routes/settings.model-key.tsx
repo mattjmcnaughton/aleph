@@ -17,12 +17,19 @@ import {
   saveModelKey,
   usd,
 } from "../lib/model-key";
+import {
+  SEARCH_KEY_QUERY_KEY,
+  getSearchKey,
+  removeSearchKey,
+  saveSearchKey,
+} from "../lib/search-key";
 
 // Settings → AI key (docs/model-keys.md), after accanto's Agent model key: the
 // learner's own OpenRouter key pays for their paths, lessons, Tutor replies and
 // Briefs, and Aleph's AI runs on nothing else. The key is sent once and never
 // shown again; only its last four characters and the spend OpenRouter reports
-// come back.
+// come back. Below it, the learner's own Exa key pays for web search the same
+// way; without one, web search is simply off.
 
 export const Route = createFileRoute("/settings/model-key")({ component: ModelKeyPage });
 
@@ -44,6 +51,7 @@ function ModelKeyPage() {
         are off.
       </p>
       <ModelKeySettings />
+      <SearchKeySettings />
     </Workspace>
   );
 }
@@ -213,5 +221,108 @@ function Spend() {
         </div>
       ))}
     </dl>
+  );
+}
+
+// The Exa key (docs/model-keys.md#search-keys): optional, and only for web
+// search. Hidden while keys can't be stored at all; the card above says so.
+function SearchKeySettings() {
+  const queryClient = useQueryClient();
+  const key = useQuery({ queryKey: SEARCH_KEY_QUERY_KEY, queryFn: getSearchKey });
+  const [value, setValue] = useState("");
+  const [message, setMessage] = useState("");
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: SEARCH_KEY_QUERY_KEY });
+    // `has_search_key` decides where the app offers web search.
+    void queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey });
+  };
+
+  const save = useMutation({
+    mutationFn: saveSearchKey,
+    onMutate: () => setMessage(""),
+    onSuccess: () => {
+      setValue("");
+      setMessage("Key saved. Web search now uses it.");
+      refresh();
+    },
+    onError: (error) =>
+      setMessage(error instanceof ApiError ? error.message : "The key was not saved. Try again."),
+  });
+  const remove = useMutation({
+    mutationFn: removeSearchKey,
+    onMutate: () => setMessage(""),
+    onSuccess: () => {
+      setMessage("Key removed. Web search is off until you add one.");
+      refresh();
+    },
+    onError: () => setMessage("Removing was not confirmed. Reload the page before trying again."),
+  });
+
+  if (!key.data?.available) return null;
+  const hint = key.data.hint;
+
+  return (
+    <section data-testid="search-key-settings">
+      <SectionHeader kicker="Web search" spacing="mt-12" />
+      <p className="mt-3 text-base leading-6 text-mist">
+        Optional. Beats, searching the web while a path is written, and reading linked articles and
+        docs sites use Exa, and run only on your own Exa key. Without one, web search is off and
+        everything else works.
+      </p>
+      <p data-testid="search-key-status" className="mt-3 text-base leading-6">
+        {hint ? `Your Exa key ending ${hint}.` : "No Exa key yet."}
+      </p>
+      <form
+        className="mt-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(value.trim());
+        }}
+      >
+        <label htmlFor="search-key-input" className="text-sm font-semibold">
+          {hint ? "Replace your Exa key" : "Exa key"}
+        </label>
+        <p className="text-sm text-mist">
+          {hint
+            ? "Paste a new one to replace it."
+            : "Create one at dashboard.exa.ai under API keys. A spend budget on it is a good idea."}
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input
+            id="search-key-input"
+            data-testid="search-key-input"
+            type="password"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            required
+            autoComplete="off"
+            spellCheck={false}
+            className="min-h-12 min-w-0 flex-1 rounded-md border border-faint bg-surface px-3 font-mono text-sm text-porcelain placeholder:text-slate focus:border-teal focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!value.trim() || save.isPending}
+            className={`${PRIMARY_CTA} !w-auto`}
+          >
+            {save.isPending ? "Checking key…" : "Save Exa key"}
+          </button>
+        </div>
+      </form>
+      {message ? (
+        <output data-testid="search-key-message" className="mt-3 block text-sm text-mist">
+          {message}
+        </output>
+      ) : null}
+      {hint ? (
+        <button
+          type="button"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate()}
+          className={`mt-7 ${SECONDARY_CTA} !min-h-11 !w-auto !py-2 text-sm text-danger`}
+        >
+          Remove Exa key
+        </button>
+      ) : null}
+    </section>
   );
 }

@@ -12,7 +12,6 @@ from aleph.config import settings
 from aleph.logging import configure_logging
 from aleph.services.briefing import BriefingService
 from aleph.services.notifications import notification_service
-from aleph.services.retrieval import ExaRetriever
 from aleph.services.scheduled_beats import run_beats
 from aleph.services.starting_point import starting_point_service
 
@@ -53,15 +52,8 @@ async def run_steps(
 
 async def main() -> int:
     configure_logging()
-    retriever = (
-        ExaRetriever(
-            api_key=settings.exa_api_key,
-            max_documents=settings.brief_retrieval_max_documents,
-        )
-        if settings.exa_api_key
-        else None
-    )
-    service = BriefingService(config=settings, retriever=retriever)
+    # Each run searches on its Beat owner's own Exa key.
+    service = BriefingService(config=settings)
 
     async def beats() -> dict[str, int]:
         return await run_beats(service, config=settings)

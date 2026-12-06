@@ -17,6 +17,7 @@ from aleph.config import Settings
 from aleph.jobs.tick import run_steps
 from aleph.models import BeatResearchRun, BeatResearchState, User
 from aleph.repositories import BriefRepository
+from aleph.services import model_keys
 from aleph.services.briefing import BriefingService
 from aleph.services.scheduled_beats import run_beats
 
@@ -96,6 +97,29 @@ async def test_a_beat_whose_owner_has_no_model_key_is_skipped_unclaimed() -> Non
     assert result.get("failed", 0) == 0
     assert (await _reload_beat(beat_id)).research_state == BeatResearchState.IDLE
     assert len(await _briefs_for_beat(beat_id)) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("model_keys_needed")
+async def test_a_beat_whose_owner_has_no_exa_key_is_skipped_unclaimed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Research searches on the owner's own Exa key; with an OpenRouter key but
+    no Exa key the tick claims nothing and the step does not fail."""
+
+    async def has_model_key(*_args: object) -> bool:
+        return True
+
+    monkeypatch.setattr(model_keys, "has_usable_key", has_model_key)
+    user = await _create_user()
+    beat_id = await _make_beat(user=user, anchor_weekday=0)
+    await _seed_skipped(beat_id, published_on=date(2026, 7, 27))
+    now = datetime(2026, 8, 3, 12, tzinfo=UTC)
+    result = await run_beats(skip_service(), config=Settings(), now=now)
+    assert result["no_search_key"] == 1
+    assert result.get("claimed", 0) == 0
+    assert result.get("failed", 0) == 0
+    assert (await _reload_beat(beat_id)).research_state == BeatResearchState.IDLE
 
 
 @pytest.mark.anyio
@@ -371,7 +395,6 @@ def test_module_entrypoint_boots_and_exits_against_empty_disposable_db(
         env={
             **os.environ,
             "DATABASE_URL": isolated_database,
-            "EXA_API_KEY": "",
             "LOGFIRE_TOKEN": "",
             "LOG_FORMAT": "json",
         },

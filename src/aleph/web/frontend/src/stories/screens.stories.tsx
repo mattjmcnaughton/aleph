@@ -20,6 +20,7 @@ import {
   resetModelKey,
 } from "../mocks/model-key";
 import { EXAMPLE_IDEA, EXAMPLE_QUESTIONS, configurePathDrafts } from "../mocks/path-drafts";
+import { configureSearchKey, resetSearchKey } from "../mocks/search-key";
 import { configurePaths, resetPaths } from "../mocks/paths";
 import { configureProgress, zeroActivity } from "../mocks/progress";
 import { AppAt } from "./app-at";
@@ -32,6 +33,7 @@ import {
   SOLID_REASONING,
   WORLD_TODAY,
   noModelKeyWorldSession,
+  noSearchKeyWorldSession,
   seedFailedLesson,
   seedGeneratingLesson,
   seedPathEdgeStates,
@@ -648,6 +650,65 @@ export const ModelKeyUnavailable: Story = {
       limit_usd: null,
       limit_reset: null,
     });
+  },
+};
+
+// --- No Exa key (docs/model-keys.md#search-keys) ------------------------------
+//
+// Web search runs only on the learner's own Exa key. Without one it is off and
+// says so; every other AI feature still works on their OpenRouter key.
+
+export const ModelKeyWithExaKey: Story = {
+  name: "Settings — AI key, own OpenRouter and Exa keys",
+  args: { url: "/settings/model-key" },
+  beforeEach: () => {
+    configureModelKey({
+      available: true,
+      source: "own",
+      hint: "7f3a",
+      limit_usd: null,
+      limit_reset: null,
+    });
+    configureSearchKey({ available: true, hint: "9b8a" });
+  },
+};
+
+export const ModelKeyNoExaKey: Story = {
+  name: "Settings — AI key, no Exa key yet",
+  args: { url: "/settings/model-key" },
+  beforeEach: ({ msw }) => {
+    configureModelKey({
+      available: true,
+      source: "own",
+      hint: "7f3a",
+      limit_usd: null,
+      limit_reset: null,
+    });
+    resetSearchKey();
+    msw.use(sessionHandler(noSearchKeyWorldSession));
+  },
+};
+
+export const NewPathNoExaKey: Story = {
+  name: "New path — web search off, no Exa key",
+  args: { url: "/new" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(noSearchKeyWorldSession));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fillTheFormMyself(canvas);
+    await expect(
+      await canvas.findByRole("checkbox", { name: /search the web for lessons/i }),
+    ).toBeDisabled();
+  },
+};
+
+export const DeployBeatNoExaKey: Story = {
+  name: "Deploy a Beat — no Exa key",
+  args: { url: "/beats/new" },
+  beforeEach: ({ msw }) => {
+    msw.use(sessionHandler(noSearchKeyWorldSession));
   },
 };
 

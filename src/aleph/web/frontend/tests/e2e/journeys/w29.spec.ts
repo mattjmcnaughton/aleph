@@ -8,8 +8,8 @@
 //
 // **No live network.** The harness's stub backend (`scripts/e2e_backend.py`)
 // wires `services/retrieval.py::StubRetriever` into `services/briefing.py`'s
-// `briefing_service` singleton in place of the (unbuilt-in-production)
-// `ExaRetriever`, so this suite runs with `EXA_API_KEY` unset — the same
+// `briefing_service` singleton in place of Exa on the learner's own key,
+// so this suite never reaches a live provider — the same
 // posture Phase 1's stub model already gives every other generation surface.
 //
 // **The polling path is exercised for real, not a pre-seeded row.** This spec

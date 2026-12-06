@@ -60,6 +60,7 @@ from aleph.models import (  # noqa: TC001 - FastAPI resolves annotations.
 from aleph.repositories import BeatRepository, BriefRepository
 from aleph.routers.v1.model_keys import ModelKeyRequired
 from aleph.routers.v1.paths import validate_model_override
+from aleph.routers.v1.search_keys import SearchKeyRequired
 from aleph.services.briefing import briefing_service
 from aleph.services.public_profiles import PublicProfileService
 from aleph.services.rate_limit import build_daily_rate_limiter
@@ -199,7 +200,9 @@ def _local_today(tz_offset_minutes: int) -> date:
 
 
 @router.post(
-    "/beats", status_code=status.HTTP_202_ACCEPTED, dependencies=[ModelKeyRequired]
+    "/beats",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[ModelKeyRequired, SearchKeyRequired],
 )
 async def deploy_beat(
     body: DeployBeatRequest,
@@ -331,7 +334,7 @@ async def delete_beat(beat: OwnedBeat, session: Session) -> Response:
 @router.post(
     "/beats/{beat_id}/retry",
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[ModelKeyRequired],
+    dependencies=[ModelKeyRequired, SearchKeyRequired],
 )
 async def retry_beat(
     beat: OwnedBeat,

@@ -83,17 +83,15 @@ in `fly.toml` `[env]` and is committed.
 | ------ | ------------------ | ------ |
 | `DATABASE_URL` | Neon pooled URL, rewritten as above. The default (`postgresql+asyncpg://localhost:5432/aleph`) points at nothing in production, so `release_command` and `/readyz` both fail without it. | [AL-101](https://github.com/mattjmcnaughton/aleph/issues/38) |
 | `SESSION_SECRET_KEY` | Signs the first-party session cookie. The dev default is published in this repo, so signing production cookies with it yields forgeable sessions — `_enforce_production_auth` in `config.py` rejects both an empty value and the dev default whenever `ENV=production`. | [AL-101](https://github.com/mattjmcnaughton/aleph/issues/38) |
-| `EXA_API_KEY` | Every Beat research run's retrieval step (Phase 6 TDD D6/§12). Startup succeeds without it, but research — the feature — cannot run: `services/lifecycle.py` leaves the loud `_UnconfiguredRetriever` bound in place of a live `ExaRetriever`, so a Beat's runs fail visibly (`research_state: failed`, retryable) rather than publishing an uncited Brief. | [AL-502](https://github.com/mattjmcnaughton/aleph/issues/166) |
 | `OIDC_ISSUER` | Auth0 tenant issuer used for OIDC discovery. Non-empty is enforced at startup under `ENV=production`. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 | `OIDC_CLIENT_ID` | Auth0 Regular Web Application client id. Non-empty is enforced at startup. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 | `OIDC_CLIENT_SECRET` | Auth0 Regular Web Application client secret. Non-empty is enforced at startup. | [AL-102](https://github.com/mattjmcnaughton/aleph/issues/39) |
 
-Four of those six (`SESSION_SECRET_KEY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+Four of those five (`SESSION_SECRET_KEY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET`) are **fail-fast**: a production boot missing any of them raises
-at startup rather than serving in a degraded state. `EXA_API_KEY` is the other
-shape — startup succeeds without it, and the gap surfaces later as a visible,
-retryable failure on the research it backs (`tests/unit/test_config_analyst.py` pins `EXA_API_KEY`'s no-crash-at-startup
-behavior).
+at startup rather than serving in a degraded state. There is no `EXA_API_KEY`:
+web search runs on each learner's own Exa key ([model-keys.md](model-keys.md#search-keys)),
+so an old `EXA_API_KEY` secret is read by nothing and can be unset.
 
 ### Optional
 
@@ -464,7 +462,7 @@ build that retains revision `0022`, both columns and their values, and search-aw
 generation. Alternatively suspend generation until such a build is available.
 Do not downgrade the database to enable an old image: that drops the learner's
 persisted choices. Verify opted-in paths and subsequent lessons after recovery,
-and verify Exa configuration before enabling traffic.
+and verify web search with a learner's own Exa key before enabling traffic.
 
 ```sh
 # Redeploy a checked-out tag (Fly rebuilds)

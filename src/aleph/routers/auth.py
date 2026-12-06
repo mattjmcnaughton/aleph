@@ -31,7 +31,7 @@ from aleph.domains.public_profiles import (
 )
 from aleph.dtos.auth import SessionDTO, UserDTO
 from aleph.models import User  # noqa: TC001 - FastAPI resolves annotations.
-from aleph.services import model_keys
+from aleph.services import model_keys, search_keys
 from aleph.services.auth import AccessNotGrantedError, AuthService
 
 router = APIRouter(tags=["auth"])
@@ -176,5 +176,6 @@ async def get_auth_session(
             model_allowlist=list(settings.allowlist_ids) if admin else [],
             report_bug=can_report_bug(user, settings),
             has_model_key=await model_keys.has_usable_key(session, user.id),
+            has_search_key=await search_keys.has_usable_key(session, user.id),
         ),
     )

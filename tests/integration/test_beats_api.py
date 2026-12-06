@@ -103,10 +103,9 @@ def spawn(monkeypatch: pytest.MonkeyPatch) -> CollectingSpawn:
     Unlike `test_paths_api.py`'s `spawn` fixture, this does NOT swap
     `_resolve_model`/`_retriever` — most tests here never need the pipeline
     to actually run (ownership, flag gate, rate limits, the read ping,
-    `builds_on`), so those seams stay at their production-inert defaults
-    (`_UnconfiguredRetriever`, which raises loudly if ever reached
-    unexpectedly). Tests that DO need a real run call `_wire_pipeline` below
-    to bind a fake retriever + scripted model on top of this same collector.
+    `builds_on`), so those seams stay at their production defaults. Tests
+    that DO need a real run call `_wire_pipeline` below to bind a fake
+    retriever + scripted model on top of this same collector.
     """
     collector = CollectingSpawn()
     monkeypatch.setattr(briefing_module.briefing_service, "_spawn", collector)

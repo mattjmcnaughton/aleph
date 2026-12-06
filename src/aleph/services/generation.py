@@ -108,9 +108,9 @@ from aleph.services.openrouter import resolve_model
 from aleph.services.retrieval import (
     GENERATION_SEARCH_MAX_DOCUMENTS,
     QueryPlan,
-    RetrievalUnavailableError,
     retrieve,
 )
+from aleph.services.search_keys import retriever_for_user
 
 if TYPE_CHECKING:
     import datetime
@@ -395,12 +395,26 @@ class GenerationOrchestrator:
         self._model_slot = self._base_model_slot
         self._retriever = self._base_retriever
 
-    async def _search(self, query: str) -> tuple[RetrievedDocument, ...]:
-        """One bounded teaching query; a missing provider is an outage."""
-        if self._retriever is None:
-            raise RetrievalUnavailableError("Web search is not configured")
-        documents = await retrieve(
+    async def _search(
+        self, query: str, user_id: uuid.UUID
+    ) -> tuple[RetrievedDocument, ...]:
+        """One bounded teaching query on the owner's Exa key.
+
+        Without a key there is no web search, so generation goes ahead
+        unsearched; a failing search is an outage and fails the run.
+        """
+        retriever = await retriever_for_user(
             self._retriever,
+            user_id,
+            max_documents=GENERATION_SEARCH_MAX_DOCUMENTS,
+            session_factory=self._session_factory,
+            config=self._config,
+        )
+        if retriever is None:
+            logger.info("generation_search_skipped", reason="no_search_key")
+            return ()
+        documents = await retrieve(
+            retriever,
             QueryPlan(queries=(query,)),
             max_documents=GENERATION_SEARCH_MAX_DOCUMENTS,
             text_budget_chars=24_000,
@@ -606,7 +620,8 @@ class GenerationOrchestrator:
                 if claim.search_outline:
                     documents = await self._search(
                         f"{claim.topic} {claim.level.value} learning path "
-                        f"prerequisites concepts reference {claim.guidance or ''}"
+                        f"prerequisites concepts reference {claim.guidance or ''}",
+                        account_id,
                     )
                 run = await agent.run(
                     build_outline_prompt(
@@ -1032,7 +1047,10 @@ class GenerationOrchestrator:
                     )
                     if context.revision is not None:
                         query += f" {context.revision.instruction}"
-                    deps = replace(deps, documents=await self._search(query))
+                    deps = replace(
+                        deps,
+                        documents=await self._search(query, context.account_id),
+                    )
                 run = await build_lesson_agent().run(
                     build_lesson_prompt(deps), deps=deps, model=model
                 )

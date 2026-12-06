@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { sessionQueryOptions } from "../lib/auth";
 import { fillEmptyFields, parseFrom } from "../lib/public-profiles";
 import { Breadcrumbs } from "../components/breadcrumbs";
-import { ModelKeyPrompt } from "../components/model-key-prompt";
+import { ModelKeyPrompt, SearchKeyPrompt } from "../components/model-key-prompt";
 import { PRIMARY_CTA } from "../components/state-card";
 import {
   BEATS_LIST_QUERY_KEY,
@@ -11,6 +12,7 @@ import {
   beatQueryKey,
   deployBeat,
   isModelKeyRequired,
+  isSearchKeyRequired,
   isNotFound,
   isRateLimited,
   publicBeatQueryOptions,
@@ -59,6 +61,9 @@ function DeployAnalyst() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = Route.useSearch();
+  // A Beat researches the web on the learner's own Exa key (docs/model-keys.md).
+  const session = useQuery(sessionQueryOptions).data;
+  const noSearchKey = session?.authenticated === true && session.user.has_search_key === false;
 
   const [topic, setTopic] = useState(search.topic ?? "");
   const [level, setLevel] = useState<Level>(search.level ?? "new_to_it");
@@ -106,7 +111,8 @@ function DeployAnalyst() {
 
   const rateLimited = createMutation.isError && isRateLimited(createMutation.error);
   const keyRequired = createMutation.isError && isModelKeyRequired(createMutation.error);
-  const createFailed = createMutation.isError && !rateLimited && !keyRequired;
+  const searchKeyRequired = createMutation.isError && isSearchKeyRequired(createMutation.error);
+  const createFailed = createMutation.isError && !rateLimited && !keyRequired && !searchKeyRequired;
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -159,6 +165,9 @@ function DeployAnalyst() {
           </p>
         ) : null}
         {keyRequired ? <ModelKeyPrompt spacing="mb-5" /> : null}
+        {searchKeyRequired || noSearchKey ? (
+          <SearchKeyPrompt spacing="mb-5" alert={searchKeyRequired} />
+        ) : null}
         {createFailed ? (
           <p
             data-testid="deploy-beat-error"

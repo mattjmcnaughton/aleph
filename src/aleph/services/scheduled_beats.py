@@ -19,7 +19,7 @@ from aleph.domains.cadence import is_claimable
 from aleph.models import BeatResearchState
 from aleph.repositories import BeatRepository, BriefRepository
 from aleph.repositories.users import UserRepository
-from aleph.services import model_keys
+from aleph.services import model_keys, search_keys
 from aleph.services.rate_limit import build_daily_rate_limiter
 
 if TYPE_CHECKING:
@@ -98,6 +98,10 @@ async def run_beats(
                 # Research runs on the owner's key; without one, skip quietly.
                 if not await model_keys.has_usable_key(session, user.id, config):
                     counts["no_model_key"] += 1
+                    return
+                # Research searches on the owner's Exa key; none, no research.
+                if not await search_keys.has_usable_key(session, user.id, config):
+                    counts["no_search_key"] += 1
                     return
                 fence = await repo.claim_research(beat.id)
                 await session.commit()

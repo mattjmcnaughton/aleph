@@ -209,6 +209,13 @@ export interface AuthUser {
    * every AI-starting route answers `409 model_key_required`.
    */
   has_model_key: boolean;
+  /**
+   * True when the learner has a saved Exa key the server can read. Web search
+   * (Beats, searching while a path is written, reading linked articles and
+   * docs) runs only on that key, so while this is false those routes answer
+   * `409 search_key_required` and the client says web search needs one.
+   */
+  has_search_key: boolean;
 }
 
 export type AuthSession =
@@ -646,6 +653,17 @@ export function isModelKeyRequired(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.details as { reason?: unknown } | undefined)?.reason === "model_key_required"
+  );
+}
+
+/**
+ * True when web search was refused because the learner has no usable Exa key
+ * (`409`, `details.reason === "search_key_required"`): show `SearchKeyPrompt`.
+ */
+export function isSearchKeyRequired(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.details as { reason?: unknown } | undefined)?.reason === "search_key_required"
   );
 }
 

@@ -197,8 +197,6 @@ def create_stub_app() -> FastAPI:
     # would escape the deterministic stub (empty API key) in e2e (AL-052 note),
     # including via the tutor's per-message model override.
     settings.model_allowlist = STUB_MODEL_ID
-    # Never let lifespan replace either stub retriever with a live provider.
-    settings.exa_api_key = ""
     # Closed sign-up (docs/access-requests.md): the realm's `dev` learner is
     # approved; `admin-dev` gets in through its admin domain.
     settings.allowed_emails = "dev@example.com"
@@ -251,11 +249,8 @@ def create_stub_app() -> FastAPI:
 
     # Phase 6's retrieval seam (ticket AL-560; `services/retrieval.py`,
     # `services/briefing.py`). ``briefing_service`` is a module-level
-    # singleton constructed with no live ``Retriever`` at all
-    # (``_UnconfiguredRetriever``, which always raises) until
-    # ``services/lifecycle.py::GenerationLifecycle.start`` runs and rebinds
-    # it (see below) — so an e2e Beat's research run would fail before ever
-    # reaching the stub model unless this factory sets a live seam first.
+    # singleton constructed with no bound ``Retriever``, so each run would
+    # search on the learner's Exa key; this factory binds a fake instead.
     # Setting the private seam directly, before ``create_app()`` assembles the
     # routers that import this exact singleton, mirrors both this factory's
     # own ``settings`` mutations above and the sanctioned test pattern
@@ -265,24 +260,9 @@ def create_stub_app() -> FastAPI:
     # object every route in `routers/v1/beats.py` calls into, not a second,
     # disconnected instance.
     #
-    # **A coordination hazard at the lifecycle seam, recorded here on purpose**
-    # (code-review, ticket AL-560 follow-up; the retriever-wiring fix below
-    # landed in 62788db). This assignment runs BEFORE `create_app()` below —
-    # and therefore before the app's lifespan runs at all.
-    # `services/lifecycle.py::GenerationLifecycle.start` binds a live
-    # `ExaRetriever` onto this same `briefing_service._retriever` seam via
-    # `bind_runtime(...)`, which only runs INSIDE the lifespan — i.e. AFTER
-    # `create_stub_app()` has already returned this line's `StubRetriever()`
-    # in place. They compose correctly only because that binding is a
-    # documented no-op when `EXA_API_KEY` is unset (true here — this factory
-    # never sets it), so the lifespan's own rebind finds nothing to do and
-    # leaves this `StubRetriever` standing. **Do not "fix"
-    # this ordering** by moving this assignment after `create_app()`, or by
-    # assuming the lifespan's bind always no-ops: if `bind_runtime` is ever
-    # changed to rebind unconditionally (e.g. to a retriever that does not
-    # gate on the API key), it would silently overwrite this `StubRetriever`
-    # after startup and send the e2e suite at a live provider. Re-verify this
-    # interaction before touching either side of it.
+    # A bound retriever always wins over Exa on the learner's own key
+    # (``services/search_keys.retriever_for_user``), so this suite never
+    # reaches a live provider.
     retriever = ControlledRetriever()
     briefing_service._retriever = retriever  # noqa: SLF001
     generation_orchestrator._retriever = retriever  # noqa: SLF001

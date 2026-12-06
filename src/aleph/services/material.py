@@ -219,15 +219,6 @@ def _stub_text(name: str, n: int, url: str) -> str:
     )
 
 
-def default_reader(config: Settings = global_settings) -> MaterialReader | None:
-    """The stub when generation runs on the stub model, Exa when keyed, else none."""
-    if config.model_default == STUB_MODEL_ID:
-        return StubMaterialReader()
-    if config.exa_api_key:
-        return ExaMaterialReader(config.exa_api_key)
-    return None
-
-
 def default_paper_reader(config: Settings = global_settings) -> PaperReader:
     """The stub under the stub model (dev, CI, e2e); arXiv itself otherwise."""
     if config.model_default == STUB_MODEL_ID:

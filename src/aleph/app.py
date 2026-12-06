@@ -27,6 +27,7 @@ from aleph.routers.v1 import path_drafts as v1_path_drafts
 from aleph.routers.v1 import paths as v1_paths
 from aleph.routers.v1 import progress as v1_progress
 from aleph.routers.v1 import public as v1_public
+from aleph.routers.v1 import search_keys as v1_search_keys
 from aleph.routers.v1 import shaping as v1_shaping
 from aleph.routers.v1 import starting_points as v1_starting_points
 from aleph.routers.v1 import tutor as v1_tutor
@@ -110,6 +111,8 @@ def create_app() -> FastAPI:
     app.include_router(v1_api_keys.router)
     # The learner's own OpenRouter key (docs/model-keys.md).
     app.include_router(v1_model_keys.router)
+    # The learner's own Exa key, for web search (docs/model-keys.md).
+    app.include_router(v1_search_keys.router)
     # Report bug: 404 unless the learner is listed in ``REPORT_BUG_EMAILS``.
     app.include_router(v1_bug_reports.router)
 

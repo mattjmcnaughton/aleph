@@ -182,8 +182,10 @@ regression the Phase 6 pipeline may repeat.
 Paths persist two independent creation-time Booleans, `search_outline` and
 `search_lessons`, both defaulting false. `GenerationOrchestrator` loads them
 from the outline claim and lesson context, so retry, recovery, prefetch, and
-learner-applied Revisions use the same persisted choices. `GenerationLifecycle`
-binds an Exa retriever with a smaller reference budget than Beat research.
+learner-applied Revisions use the same persisted choices. Each search builds an
+Exa retriever on the path owner's own Exa key (`services/search_keys.py`), with a
+smaller reference budget than Beat research; without a key the stage generates
+unsearched.
 
 Each enabled stage runs one teaching-focused query outside database transactions,
 inside the existing generation timeout and semaphore. `retrieve(require_date=False)`

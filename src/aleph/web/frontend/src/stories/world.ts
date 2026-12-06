@@ -44,6 +44,12 @@ export const noModelKeyWorldSession: AuthSession = {
   user: { ...(worldSession.user as AuthUser), has_model_key: false },
 } as AuthSession;
 
+/** An OpenRouter key but no Exa key: every AI feature except web search. */
+export const noSearchKeyWorldSession: AuthSession = {
+  ...worldSession,
+  user: { ...(worldSession.user as AuthUser), has_search_key: false },
+} as AuthSession;
+
 export const signedOutWorldSession: AuthSession = {
   authenticated: false,
   provider: "keycloak",

@@ -30,6 +30,7 @@ test("Shaping controls stay reachable through conversation, suggestions and hist
           is_admin: false,
           model_allowlist: [],
           has_model_key: true,
+          has_search_key: true,
         },
       };
     else if (pathname.endsWith("/shaping/conversation")) json = { messages };

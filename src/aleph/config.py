@@ -567,12 +567,8 @@ class Settings(BaseSettings):
     # code, no models, no service, no router: those are later tickets in
     # epic #163.
 
-    # The Exa credential (D6): optional at startup, absent by default. Nothing
-    # reads it yet — retrieval is a later ticket — so startup must succeed
-    # without it, same posture as ``logfire_token``. A
-    # real value is a Fly secret, set once AL-502 lands (``docs/deploy.md``'s
-    # Required row).
-    exa_api_key: str = ""
+    # There is no shared Exa key: web search runs on each learner's own
+    # (``services/search_keys.py``, docs/model-keys.md#search-keys).
 
     # PRD §4.7's cap on how many Beats a learner may deploy, as config rather
     # than a constant (D14) — an open question (§15) dogfooding may move.

@@ -204,6 +204,8 @@ creating the path:
   `too_large` (more than 400,000 characters across the path, or 150,000 in
   one paper), or `no_html` (arXiv has no HTML version of the paper). No path
   is created.
+- `409 search_key_required` for an article or docs link without an Exa key
+  (links are read through Exa on the learner's own key).
 - `503 service_unavailable` when the reader (Exa or arXiv) is down.
 
 On success the snapshot is stored with the path in one transaction.
@@ -222,9 +224,11 @@ instruction for a lesson. Retrieval retains at most four non-empty, URL-deduped
 documents with a combined 24,000-character text budget. Undated references are
 allowed, unlike Brief Sources. Search and the model share the existing generation
 timeout. Disabled stages do not contact Exa. Opt-in is available to every
-learner. `EXA_API_KEY` is required only when search is
-enabled; startup still succeeds without it. Search outages (including a missing
-key) fail generation retryably rather than silently falling back. A successful
+learner with an Exa key ([search key](#search-key-apiv1search-key-model-keysmdsearch-keys)):
+searches run on that key, and `POST /paths` refuses search without one
+(`409 search_key_required`). If the key is removed after the path is created,
+generation goes ahead without search. Search outages fail generation retryably
+rather than silently falling back. A successful
 search with no useful documents allows ordinary generation. There are no new
 citations, Sources fields, or changes to already-written content. Topic, Level,
 Guidance (outline search), and any Revision instruction (lesson search) may be
@@ -972,6 +976,33 @@ and `POST /learning-summary`. Reads keep working. Quick checks stop asking for a
 Reasoning (`asks_reasoning: false`), background generation and the hourly Beat
 tick skip that learner's work without claiming it, and it resumes once they add
 a key.
+
+## Search key (`/api/v1/search-key`, [model-keys.md](model-keys.md#search-keys))
+
+The learner's Exa key, which pays for their web search; there is no shared key
+and no `EXA_API_KEY` setting. Optional: without one, web search is simply off.
+Browser session only, origin-checked writes, accepted once and never returned,
+stored like the model key (under `MODEL_KEY_ENCRYPTION_KEY`).
+
+| Route | Does |
+| --- | --- |
+| `GET /api/v1/search-key` | `{available, hint}`: `available` as for the model key; `hint` is the key's last four characters, or `null`. |
+| `PUT /api/v1/search-key` | Body `{key}`. Checks the key with an empty Exa `POST /search` (Exa authenticates before validating, so this runs and bills nothing), then stores it encrypted, replacing any earlier one. |
+| `DELETE /api/v1/search-key` | Removes it. Returns the empty shape. |
+
+Refusals carry a `reason`: `search_key_invalid` (422), `search_key_rejected`
+(422, Exa refused it or it has no credits), `search_key_unavailable` (502) and
+`model_keys_unconfigured` (503).
+
+**Without an Exa key.** `GET /api/v1/auth/session` carries
+`user.has_search_key`. When it is false, routes that start web search answer
+`409 conflict` with `details.reason: search_key_required` before anything starts:
+`POST /beats`, `POST /beats/{id}/retry`, and `POST /paths` when it asks for
+`search_outline`, `search_lessons`, or an `article`/`docs` Material link (arXiv
+papers and pasted text need no key). The client turns the web search toggles off
+and explains why. The hourly tick counts that learner's due Beats as
+`no_search_key` without claiming them; a path created with search whose owner
+later removes the key generates without search.
 
 ## Report bug (`/api/v1/bug-reports`)
 

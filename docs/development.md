@@ -173,16 +173,12 @@ dev-be` alone.** Nothing to configure: every feature is on for every
 account, so a fresh clone with no `.env` shows the deploy form and the Beats section on home to the `dev` user
 too — no admin sign-in required.
 
-That gets the surface rendering, but **`just dev-be` on its own cannot
-actually research a Beat without `EXA_API_KEY`.** `services/lifecycle.py`
-only binds a live `ExaRetriever` when the key is configured; with no key, the
-loud `_UnconfiguredRetriever` default stays bound, so a deployed Beat's first
-research run fails immediately and visibly (`research_state: "failed"`,
-retryable) — correct behavior (TDD §12: startup must still succeed without
-the key, and research must fail visibly rather than publish uncited), but it
-means a plain `just dev-be` never produces a real Brief. There is no dev-mode
-wiring that points the ordinary app factory at `StubRetriever` instead — it
-exists only in the e2e harness:
+That gets the surface rendering. Under `MODEL_DEFAULT=stub` web search uses
+`StubRetriever` and the stub Material reader, so no Exa key is needed.
+On a real model, web search runs only on the signed-in learner's own Exa key
+(Settings → AI key, [model-keys.md](model-keys.md#search-keys)); without one,
+Beats and search are refused with `409 search_key_required`. The e2e harness
+binds its own retriever:
 
 - **The Playwright e2e suite** — `just test-e2e` boots
   `scripts/e2e_backend.py`, which wires `StubRetriever` into `briefing_service` in place of the lifespan's own
@@ -198,9 +194,10 @@ exists only in the e2e harness:
   `tests/e2e/journeys/w29.spec.ts` and `w31.spec.ts` are the scripted version
   of exactly this walkthrough.
 
-With a real `EXA_API_KEY` set in `.env`, `just dev-be` researches for real —
-useful for a one-off manual check, but it spends money and reads the live
-web, so prefer the two no-key paths above for routine local development.
+With your own Exa key saved in Settings → AI key on a real model, `just dev-be`
+researches for real. That spends money and reads the live web, so use the stub
+for routine local development. `tests/external/test_exa.py` reads `EXA_API_KEY`
+from the environment (never the app's settings) for the live contract test.
 
 ## Common Tasks
 

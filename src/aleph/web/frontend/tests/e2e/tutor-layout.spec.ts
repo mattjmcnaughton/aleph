@@ -51,6 +51,7 @@ test("Tutor controls stay reachable while reading a long conversation", async ({
           is_admin: false,
           model_allowlist: [],
           has_model_key: true,
+          has_search_key: true,
         },
       };
     } else if (pathname.endsWith("/conversation")) json = { messages };

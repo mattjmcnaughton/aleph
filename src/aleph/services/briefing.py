@@ -196,6 +196,7 @@ from aleph.services.retrieval import (
     build_query_plan,
     retrieve,
 )
+from aleph.services.search_keys import retriever_for_user
 
 if TYPE_CHECKING:
     import uuid
@@ -234,6 +235,7 @@ _RETRIEVAL_FAILED_MESSAGE = "Couldn't reach sources. Please retry."
 _NO_DOCUMENTS_MESSAGE = "Couldn't reach sources. Please retry."
 _RESEARCH_TIMEOUT_MESSAGE = "Research timed out. Please retry."
 _RESEARCH_FAILED_MESSAGE = "Research failed. Please retry."
+_SEARCH_KEY_MESSAGE = "Research needs your Exa key. Add it in Settings, then retry."
 # FIX 5 (AL-521 review): the persist-boundary guard's own message — a Brief
 # with no Sources is not publishable (TDD §5.5/§5.7), distinguished from the
 # generic failure text so an operator reading `research_error` can tell this
@@ -316,34 +318,6 @@ class _ContextLoadError(Exception):
     def __init__(self, account_id: uuid.UUID | None) -> None:
         super().__init__("context load failed")
         self.account_id = account_id
-
-
-class _UnconfiguredRetriever:
-    """The default ``Retriever`` until AL-523's ``ExaRetriever`` ships.
-
-    Constructing :class:`BriefingService` must do no I/O and never fail — the
-    ``generation_orchestrator`` precedent — so
-    this is what keeps the module-level singleton importable before a live
-    retrieval adapter exists. Calling it raises immediately rather than
-    returning ``[]``: a silent empty result here would be indistinguishable
-    from "genuinely no results", which is exactly the conflation
-    ``services/retrieval.py``'s own "a miss raises" rule (§5.2) exists to
-    prevent — extended here to "no adapter is even wired". A caller (a test,
-    or AL-522/523's eventual production wiring) always passes a real
-    ``retriever=`` explicitly.
-    """
-
-    async def search(
-        self, queries: Sequence[str], *, since: date | None = None
-    ) -> list[RetrievedDocument]:
-        del queries, since
-        msg = (
-            "BriefingService has no live Retriever configured — AL-523's "
-            "ExaRetriever has not shipped yet. Construct "
-            "BriefingService(retriever=...) explicitly (a "
-            "StubRetriever in tests, ExaRetriever in production once it lands)."
-        )
-        raise RetrievalUnavailableError(msg)
 
 
 @dataclass(frozen=True)
@@ -576,14 +550,10 @@ class BriefingService:
         self._model_slot = model_slot
         self._base_spawn = spawn
         self._base_model_slot = model_slot
-        self._retriever: Retriever = (
-            retriever if retriever is not None else _UnconfiguredRetriever()
-        )
-        # The runtime seam AL-52x's production wiring rebinds (see
-        # ``bind_runtime``/``reset_runtime`` below): the construction-time
-        # retriever — a real one if a caller passed one (tests), the loud
-        # ``_UnconfiguredRetriever`` otherwise — is what shutdown restores.
-        self._base_retriever = self._retriever
+        # A bound retriever (a test's fake, the e2e harness's) wins; otherwise
+        # each run searches Exa on the Beat owner's key (``search_keys``).
+        self._retriever = retriever
+        self._base_retriever = retriever
         self._timeout = (
             research_timeout_seconds
             if research_timeout_seconds is not None
@@ -611,13 +581,8 @@ class BriefingService:
         on the module-level :data:`briefing_service` singleton, so a rebind
         of the module attribute would not reach references already imported.
 
-        ``retriever`` closes the AL-521/AL-523 handoff gap: production
-        wiring (``services/lifecycle.py``) passes a live ``ExaRetriever``
-        when ``EXA_API_KEY`` is configured, leaving ``_UnconfiguredRetriever``
-        bound (its loud raise, TDD §5.7) when it is not — startup must
-        succeed either way (TDD §12). ``None`` (the default) leaves whatever
-        is already bound untouched, so a caller that only wants to rebind
-        ``spawn``/``model_slot`` (existing tests) is unaffected.
+        ``retriever`` binds a fake (tests, the e2e harness) in place of Exa on
+        the owner's key; ``None`` (the default) leaves whatever is bound.
         """
         self._spawn = spawn
         self._model_slot = model_slot
@@ -942,8 +907,25 @@ class BriefingService:
                     max_queries=self._config.brief_retrieval_max_queries,
                 )
                 stats.queries = len(plan.queries)
-                documents = await retrieve(
+                retriever = await retriever_for_user(
                     self._retriever,
+                    account_id,
+                    max_documents=self._config.brief_retrieval_max_documents,
+                    session_factory=self._session_factory,
+                    config=self._config,
+                )
+                if retriever is None:
+                    # Every claim checks the key first; it was removed since.
+                    await self._fail(
+                        beat_id,
+                        fence,
+                        _SEARCH_KEY_MESSAGE,
+                        account_id=account_id,
+                        stats=stats,
+                    )
+                    return
+                documents = await retrieve(
+                    retriever,
                     plan,
                     max_documents=self._config.brief_retrieval_max_documents,
                     text_budget_chars=self._config.brief_retrieval_text_budget_chars,
@@ -1465,10 +1447,5 @@ class BriefingService:
 # production wiring constructed once, cheaply
 # (no I/O — ``build_researcher_agent``/``build_analyst_agent`` bind no model,
 # TDD D7), that ``services/lifecycle.py`` binds and the beats router imports
-# directly. Its ``retriever`` starts as the safe, import-time-inert
-# ``_UnconfiguredRetriever`` placeholder — ``services/lifecycle.py::start``
-# rebinds it to a live ``ExaRetriever`` when ``EXA_API_KEY`` is configured
-# (the AL-521/AL-523 handoff gap this closes), and ``stop`` restores this
-# placeholder so a Beat's research fails loudly rather than silently if the
-# app is ever used with the lifecycle un-started.
+# directly. It binds no retriever: each run searches on the owner's Exa key.
 briefing_service = BriefingService()
