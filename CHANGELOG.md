@@ -1,3 +1,10 @@
+# [1.71.0](https://github.com/mattjmcnaughton/aleph/compare/v1.70.1...v1.71.0) (2026-12-06)
+
+
+### Features
+
+* run web search only on learners' own Exa keys ([918f3f9](https://github.com/mattjmcnaughton/aleph/commit/918f3f9750217f409beb2892bb41aebc1cb29516)), closes [docs/model-keys.md#search-keys](https://github.com/docs/model-keys.md/issues/search-keys)
+
 ## [1.70.1](https://github.com/mattjmcnaughton/aleph/compare/v1.70.0...v1.70.1) (2026-12-06)
 
 
