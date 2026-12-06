@@ -1,3 +1,10 @@
+## [1.70.1](https://github.com/mattjmcnaughton/aleph/compare/v1.70.0...v1.70.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **oauth:** block script redirects and harden MCP consent ([37e88eb](https://github.com/mattjmcnaughton/aleph/commit/37e88ebb238ad188b0e1c6b43e893dd34eed61d5))
+
 # [1.70.0](https://github.com/mattjmcnaughton/aleph/compare/v1.69.0...v1.70.0) (2026-11-29)
 
 
