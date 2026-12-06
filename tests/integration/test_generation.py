@@ -176,7 +176,7 @@ async def test_path_search_settings_independently_supply_evidence(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("stage", ["outline", "lesson"])
-@pytest.mark.parametrize("failure", ["outage", "timeout", "unconfigured"])
+@pytest.mark.parametrize("failure", ["outage", "timeout"])
 async def test_search_failure_is_retryable_and_keeps_persisted_opt_in(
     stage: str, failure: str
 ) -> None:
@@ -188,7 +188,7 @@ async def test_search_failure_is_retryable_and_keeps_persisted_opt_in(
         session_factory=lambda: db.async_session(),
         spawn=spawn,
         resolve_model_fn=stub_resolver(),
-        retriever=None if failure == "unconfigured" else retrieved,
+        retriever=retrieved,
         prefetch_n=0,
         outline_timeout_seconds=0.05 if stage == "outline" else 30,
         generation_timeout_seconds=0.05 if stage == "lesson" else 30,
@@ -234,6 +234,45 @@ async def test_search_failure_is_retryable_and_keeps_persisted_opt_in(
     assert (await _generated_lessons(path.id))[
         0
     ].generation_state is LessonGenerationState.GENERATED
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("model_keys_needed")
+async def test_search_without_an_exa_key_generates_unsearched(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Web search runs on the owner's own Exa key. A search-enabled path whose
+    owner has none (removed after creation) generates without search instead
+    of failing, and keeps its persisted opt-in."""
+
+    async def has_model_key(*_args: object) -> bool:
+        return True
+
+    monkeypatch.setattr("aleph.services.generation.has_usable_key", has_model_key)
+    spawn = CollectingSpawn()
+    orch = GenerationOrchestrator(
+        session_factory=lambda: db.async_session(),
+        spawn=spawn,
+        resolve_model_fn=stub_resolver(),
+        prefetch_n=0,
+    )
+    async with db.async_session() as session:
+        user = await create_user(session)
+        await session.commit()
+    path = await orch.create_path(
+        user_id=user.id,
+        topic="Rust ownership",
+        level=Level.NEW_TO_IT,
+        search_outline=True,
+        search_lessons=True,
+    )
+    await spawn.drain()
+    stored = await _reload_path(path.id)
+    assert stored.status is PathStatus.READY
+    assert stored.search_outline is True
+    assert stored.search_lessons is True
+    first = (await _generated_lessons(path.id))[0]
+    assert first.generation_state is LessonGenerationState.GENERATED
 
 
 # --------------------------------------------------------------------------- #
