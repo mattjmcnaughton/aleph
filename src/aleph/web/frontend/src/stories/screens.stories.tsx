@@ -660,6 +660,30 @@ export const ConnectApp: Story = {
   },
 };
 
+export const ConnectWebApp: Story = {
+  name: "Connect an app — web app",
+  args: { url: "/connect" },
+  beforeEach: () => {
+    resetApiKeys();
+    configureConsent({
+      id: "req-2",
+      client_name: "Claude",
+      client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+      client_host: "claude.ai",
+      redirect_host: "claude.ai",
+      loopback_only: false,
+    });
+  },
+};
+
+export const ConnectAppNothingWaiting: Story = {
+  name: "Connect an app — nothing waiting",
+  args: { url: "/connect" },
+  beforeEach: () => {
+    resetApiKeys();
+  },
+};
+
 export const ConnectAppRefused: Story = {
   name: "Connect an app — refused request",
   args: { url: "/connect?error=invalid_redirect" },

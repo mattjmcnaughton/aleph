@@ -25,6 +25,20 @@ export function getConsent(): Promise<ConsentRequest> {
   return apiFetch<ConsentRequest>(apiV1Path("/oauth/consent"));
 }
 
+/** Where the consent page may send the browser: an https address or this
+ * device over http. Never `javascript:` or `data:`, which would run in Aleph. */
+export function isSafeReturn(url: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return (
+      protocol === "https:" ||
+      (protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function decideConsent(id: string, approve: boolean): Promise<{ redirect_to: string }> {
   return apiFetch<{ redirect_to: string }>(apiV1Path("/oauth/consent"), {
     method: "POST",

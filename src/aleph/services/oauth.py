@@ -86,7 +86,10 @@ class MetadataFetcher(Protocol):
 
 def is_client_id_url(client_id: str) -> bool:
     """An HTTPS URL with a path, no fragment and no credentials (CIMD §3)."""
-    parts = urlsplit(client_id)
+    try:
+        parts = urlsplit(client_id)
+    except ValueError:  # e.g. an unclosed IPv6 bracket
+        return False
     return (
         parts.scheme == "https"
         and bool(parts.hostname)
@@ -112,9 +115,23 @@ async def resolve_client(fetcher: MetadataFetcher, client_id: str) -> ClientMeta
     ):
         raise OAuthError("invalid_client", "metadata has no redirect_uris")
     # A public client: CIMD forbids shared secrets, and this server only
-    # accepts PKCE-bound public clients.
-    if doc.get("token_endpoint_auth_method", "none") != "none":
+    # accepts PKCE-bound public clients. A client that can also authenticate
+    # (ChatGPT prefers ``private_key_jwt``) lists the methods it can use in
+    # ``token_endpoint_auth_methods_supported`` and picks one this server
+    # advertises, which is only ``none`` (MCP SEP-3149).
+    methods = doc.get("token_endpoint_auth_methods_supported")
+    if doc.get("token_endpoint_auth_method", "none") != "none" and not (
+        isinstance(methods, list) and "none" in methods
+    ):
         raise OAuthError("invalid_client", "only public clients are supported")
+    # Only web or loopback destinations: the consent page sends the browser to
+    # the one the learner approves, and a ``javascript:`` or ``data:`` URI
+    # there would run in Aleph's origin.
+    safe = tuple(uri for uri in uris if _is_safe_redirect(uri))
+    if not safe:
+        raise OAuthError(
+            "invalid_client", "redirect_uris must be https or loopback http URLs"
+        )
     name = doc.get("client_name")
     return ClientMetadata(
         client_id=client_id,
@@ -123,7 +140,7 @@ async def resolve_client(fetcher: MetadataFetcher, client_id: str) -> ClientMeta
             if isinstance(name, str) and name.strip()
             else str(urlsplit(client_id).hostname)
         ),
-        redirect_uris=tuple(uris),
+        redirect_uris=safe,
     )
 
 
@@ -132,9 +149,23 @@ def _is_loopback(uri: str) -> bool:
     return parts.scheme == "http" and parts.hostname in _LOOPBACK_HOSTS
 
 
+def _is_safe_redirect(uri: str) -> bool:
+    """An absolute ``https`` URL, or ``http`` to this device (RFC 8252 §7.3),
+    with no fragment (RFC 6749 §3.1.2) and no credentials, which would let a
+    host like ``claude.ai@evil.example`` read as another on the consent page."""
+    try:
+        parts = urlsplit(uri)
+        web = parts.scheme == "https" and bool(parts.hostname)
+        return (web or _is_loopback(uri)) and not ("#" in uri or "@" in parts.netloc)
+    except ValueError:  # e.g. an unclosed IPv6 bracket
+        return False
+
+
 def redirect_allowed(client: ClientMetadata, redirect_uri: str) -> bool:
     """Exact match, except a loopback URI may use any port (RFC 8252 §7.3):
     native clients such as Claude Code bind an ephemeral port."""
+    if not _is_safe_redirect(redirect_uri):
+        return False
     if redirect_uri in client.redirect_uris:
         return True
     if not _is_loopback(redirect_uri):
@@ -156,6 +187,22 @@ def pkce_matches(verifier: str, challenge: str) -> bool:
     digest = hashlib.sha256(verifier.encode("ascii", "replace")).digest()
     expected = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
     return hmac.compare_digest(expected, challenge)
+
+
+# 64:ff9b::/96, where a NAT64 gateway reaches the IPv4 address in the low bits.
+_NAT64_PREFIX = int(ipaddress.IPv6Address("64:ff9b::")) >> 32
+
+
+def _is_public(address: str) -> bool:
+    """A globally reachable address, also judging the IPv4 address an IPv6
+    one carries (IPv4-compatible ``::/96`` and NAT64): ``::127.0.0.1`` and
+    ``64:ff9b::a00:1`` count as global to :mod:`ipaddress` but can reach
+    loopback or a private network. (Mapped ``::ffff:0:0/96``, 6to4 and Teredo
+    are already non-global there.)"""
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and int(ip) >> 32 in (0, _NAT64_PREFIX):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+    return ip.is_global
 
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]
@@ -193,9 +240,7 @@ class HttpMetadataFetcher:
             addresses = await self._resolve(host, port)
         except OSError as exc:
             raise OAuthError("invalid_client", "metadata host not found") from exc
-        if not addresses or not all(
-            ipaddress.ip_address(address).is_global for address in addresses
-        ):
+        if not addresses or not all(map(_is_public, addresses)):
             raise OAuthError("invalid_client", "metadata host is not public")
         pinned = ipaddress.ip_address(addresses[0])
         netloc = f"[{pinned}]" if pinned.version == 6 else str(pinned)

@@ -68,13 +68,15 @@ function RootLayout() {
   useRepinAfterKeyboard();
 
   // No OpenRouter key, no AI (docs/model-keys.md): say so once, under the
-  // header, on every signed-in screen except the one where the key is added.
+  // header, on every signed-in screen except the one where the key is added
+  // and the OAuth consent page, whose one action is Connect.
   // Reads the cached session (the `lib/auth.ts` house rule).
   const session = useQuery(sessionQueryOptions);
   const needsModelKey =
     session.data?.authenticated === true &&
     session.data.user.has_model_key === false &&
-    pathname !== "/settings/model-key";
+    pathname !== "/settings/model-key" &&
+    pathname !== "/connect";
 
   return (
     <div className="min-h-screen bg-night text-porcelain">

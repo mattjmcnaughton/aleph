@@ -38,6 +38,13 @@ describe("No AI key — the app-wide prompt", () => {
     expect(screen.queryByTestId("model-key-notice")).toBeNull();
   });
 
+  it("stays off the OAuth consent page, whose one action is Connect", async () => {
+    serveSession(noModelKeySession);
+    goto("/connect");
+    await screen.findByRole("heading", { name: "No app is waiting" });
+    expect(screen.queryByTestId("model-key-notice")).toBeNull();
+  });
+
   it("is absent once the learner has a key", async () => {
     goto("/");
     await screen.findByTestId("paths-switcher");

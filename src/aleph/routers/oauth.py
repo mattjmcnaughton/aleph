@@ -20,6 +20,7 @@ Later errors go back to the client's redirect URI.
 from __future__ import annotations
 
 import secrets
+import time
 from typing import Annotated, Any
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -46,6 +47,11 @@ AUTHORIZE_PATH = "/oauth/authorize"
 TOKEN_PATH = "/oauth/token"
 CONSENT_PAGE = "/connect"
 _CONSENT_KEY = "oauth_consent"
+# How long a parked request waits for the learner's answer.
+CONSENT_TTL_SECONDS = 600
+# Scopes a client may ask for: ``mcp``, and ``offline_access``, which some
+# clients add to get a refresh token (every connection gets one anyway).
+_ACCEPTED_SCOPES = {service.SCOPE, "offline_access"}
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
 
@@ -122,12 +128,15 @@ async def authorize(
     if not _is_our_resource(query.get("resource"), request):
         return fail("invalid_target", "unknown resource")
     scope = query.get("scope")
-    if scope is not None and set(scope.split()) - {service.SCOPE}:
+    if scope is not None and set(scope.split()) - _ACCEPTED_SCOPES:
         return fail("invalid_scope", f"only the {service.SCOPE} scope is supported")
     # The validated request waits in the signed session; the consent page
     # answers it by id, so nothing the browser sends can widen it.
     request.session[_CONSENT_KEY] = {
         "id": secrets.token_urlsafe(16),
+        # Only this learner may answer, and only for a while.
+        "user_id": str(user.id),
+        "expires_at": time.time() + CONSENT_TTL_SECONDS,
         "client_id": client.client_id,
         "client_name": client.client_name,
         "loopback_only": client.loopback_only,
@@ -169,9 +178,19 @@ class ConsentResultDTO(BaseModel):
     redirect_to: str
 
 
-def _pending(request: Request) -> dict[str, Any]:
+def _pending(request: Request, user: User) -> dict[str, Any]:
+    """The parked request, if it is this learner's and still fresh.
+
+    Another account signing in on the same browser, or a tab left open,
+    must not find a request it never started.
+    """
     grant = request.session.get(_CONSENT_KEY)
-    if not isinstance(grant, dict):
+    if not (
+        isinstance(grant, dict)
+        and grant.get("user_id") == str(user.id)
+        and time.time() < grant.get("expires_at", 0)
+    ):
+        request.session.pop(_CONSENT_KEY, None)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"message": "no connection request", "reason": "no_request"},
@@ -180,9 +199,13 @@ def _pending(request: Request) -> dict[str, Any]:
 
 
 @consent_router.get("")
-async def get_consent(request: Request, response: Response) -> ConsentRequestDTO:
+async def get_consent(
+    request: Request,
+    response: Response,
+    user: Annotated[User, Depends(get_current_user)],
+) -> ConsentRequestDTO:
     response.headers.update(_NO_STORE)
-    grant = _pending(request)
+    grant = _pending(request, user)
     return ConsentRequestDTO(
         id=grant["id"],
         client_name=grant["client_name"],
@@ -200,7 +223,7 @@ async def decide(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ConsentResultDTO:
-    grant = _pending(request)
+    grant = _pending(request, user)
     if not secrets.compare_digest(grant["id"], body.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

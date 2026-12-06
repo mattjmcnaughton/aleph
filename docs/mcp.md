@@ -72,26 +72,41 @@ spec (2025-11-25) and OAuth 2.1 for public clients.
    HTTPS URL with a path; Aleph fetches it (public addresses only, no redirects,
    5 KB cap, 5 s timeout). The host is resolved once and the request connects
    to that checked address, with TLS verifying the real hostname, so DNS
-   rebinding can't reach an internal address, requires its `client_id` to equal the URL, a
-   `redirect_uris` list and a public client, and stores nothing per client. Any
-   HTTPS client may ask; the learner decides on the consent page. A redirect URI
-   must match exactly, except a loopback `http` URI may use any port (RFC 8252).
+   rebinding can't reach an internal address; an IPv6 answer that carries an
+   IPv4 address (`::a.b.c.d`, NAT64 `64:ff9b::/96`) must carry a public one.
+   The document's `client_id` must equal the URL, and it must list
+   `redirect_uris` and be a public client: `token_endpoint_auth_method: none`,
+   or `none` among its `token_endpoint_auth_methods_supported` (ChatGPT prefers
+   `private_key_jwt` but uses `none` here, per MCP SEP-3149). Nothing is stored
+   per client. Any HTTPS client may ask; the learner decides on the consent page.
+   **Redirect URIs** are only `https` URLs or loopback `http` (`localhost`,
+   `127.0.0.1`, `::1`), without a fragment or credentials; others in a
+   document are ignored, and a document with none left is refused. The consent
+   page sends the browser to the approved URI, so a `javascript:` or `data:`
+   one would run in Aleph's origin. A requested URI must match a listed one
+   exactly, except a loopback URI may use any port (RFC 8252). The published
+   documents of Claude, Claude Code, Amp, ChatGPT, Codex, VS Code and Cursor
+   all pass (`tests/unit/test_oauth_clients.py`).
 3. **`GET /oauth/authorize`** needs `response_type=code`,
    `code_challenge_method=S256` and a 43–128 character `code_challenge`; an
-   optional `resource` must be `<base>/mcp` and `scope` only `mcp`. A signed-out
+   optional `resource` must be `<base>/mcp` and `scope` only `mcp`
+   (`offline_access`, which some clients add, is accepted and changes nothing). A signed-out
    learner signs in through the normal cookie flow first (`/auth/login?oauth=1`
    returns here). Until the client and redirect URI check out, errors go to
    `/connect?error=…` and never to the client; after that they go to the
    redirect URI with `state` and `iss`.
-4. **Consent at `/connect`.** The validated request waits in the signed session.
-   The page shows the client's name, the host publishing its metadata and the
-   host it returns to, and warns when every redirect URI is loopback (any local
+4. **Consent at `/connect`.** The validated request waits in the signed
+   session for 10 minutes, for the learner who started it only: another account
+   signed in on the same browser finds nothing (`404`). The page shows the
+   client's name, the account it would act as, what it can and can't do, the
+   host publishing its metadata and the host it returns to, and warns when every redirect URI is loopback (any local
    program could claim the name). The page is sent with
    `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`,
    so no site can frame it to trick a click on Connect. `POST /api/v1/oauth/consent {id, approve}`
    (same origin) answers it once; a stale `id` is `409`. Approving stores a
    one-time code (`oauth_codes`, SHA-256 only, 60 s) and returns
-   `{redirect_to}`; at most 10 approvals per learner per hour (`429`).
+   `{redirect_to}`; at most 10 approvals per learner per hour (`429`). The page
+   navigates only to an `https` or loopback `http` `redirect_to`.
 5. **`POST /oauth/token`** (form-encoded). `authorization_code` redeems the code
    once (atomically, across machines), checks `client_id`, `redirect_uri`, the
    PKCE verifier and `resource`, and creates the connection. A code presented

@@ -74,7 +74,16 @@ async def test_ipv6_and_explicit_ports_are_pinned_too() -> None:
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "addresses",
-    [["10.0.0.5"], ["93.184.215.14", "169.254.169.254"], ["::1"], []],
+    [
+        ["10.0.0.5"],
+        ["93.184.215.14", "169.254.169.254"],
+        ["::1"],
+        [],
+        # IPv6 forms carrying a non-public IPv4 address: IPv4-compatible
+        # loopback and NAT64 to a private network.
+        ["::127.0.0.1"],
+        ["64:ff9b::a00:5"],
+    ],
 )
 async def test_a_non_public_answer_is_refused_before_any_request(
     addresses: list[str],
