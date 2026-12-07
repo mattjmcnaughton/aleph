@@ -38,10 +38,11 @@ export function AppHeader() {
 function AccountMenu() {
   const { signOut, pending } = useLogout();
   const session = useQuery(sessionQueryOptions);
-  const config = useQuery({ queryKey: ["push-config-menu"], queryFn: getPushConfig });
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   const user = session.data?.authenticated ? session.data.user : null;
+  // The same cache entry `PushLifecycle` reads, so a screen asks for it once.
+  const config = useQuery({ queryKey: ["push-config", user?.id], queryFn: getPushConfig });
   const name = user?.display_name ?? "";
   const initial = name.trim().charAt(0).toUpperCase() || "A";
 

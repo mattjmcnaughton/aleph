@@ -32,6 +32,36 @@ describe("App shell + auth gate", () => {
     expect(screen.getByTestId("new-menu-button")).toBeTruthy();
   });
 
+  it("loads Home with one GET for each thing it shows", async () => {
+    // Production has push configured; the default fake's 404 would be retried.
+    server.use(
+      http.get(`${API_V1_BASE}/push-config`, () => HttpResponse.json({ vapid_public_key: "k" })),
+    );
+    const gets: string[] = [];
+    const record = ({ request }: { request: Request }) => {
+      if (request.method === "GET") gets.push(new URL(request.url).pathname);
+    };
+    server.events.on("request:start", record);
+    try {
+      window.history.pushState({}, "", "/");
+      render(<App />);
+      await screen.findByTestId("paths-switcher");
+      const expected = [
+        "/api/v1/auth/session",
+        "/api/v1/beats",
+        "/api/v1/paths",
+        "/api/v1/progress/summary",
+        "/api/v1/push-config",
+      ];
+      await waitFor(() => expect([...gets].sort()).toEqual(expected));
+      // Nothing arrives late: a second reader of the same data would be here by now.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect([...gets].sort()).toEqual(expected);
+    } finally {
+      server.events.removeListener("request:start", record);
+    }
+  });
+
   it("does not offer retired flashcards or Settings surfaces", async () => {
     window.history.pushState({}, "", "/");
 
