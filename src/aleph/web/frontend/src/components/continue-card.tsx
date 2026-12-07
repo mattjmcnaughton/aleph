@@ -35,6 +35,9 @@ export function ContinueCard({ path }: { path: PathSummary | undefined }) {
     <Link
       to="/lessons/$lessonId"
       params={{ lessonId: path.next_lesson.id }}
+      // The likeliest next tap: fetch the lesson screen's code once the card is
+      // on screen, so Continue does not wait on it over a slow link.
+      preload="viewport"
       data-testid="continue-card"
       data-path-id={path.id}
       className="group mt-6 block rounded-lg border border-divider bg-surface p-5 transition-colors hover:border-faint lg:p-6"

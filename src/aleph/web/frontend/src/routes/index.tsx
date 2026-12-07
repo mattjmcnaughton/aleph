@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { AlephGlyph } from "../components/aleph-logo";
 import { InstallCard } from "../components/install-card";
-import { Landing } from "../components/landing";
 import {
   type PathStatus,
   type PathStreak,
@@ -41,8 +40,19 @@ export const Route = createFileRoute("/")({
 // Home's queries all need an account, so it never mounts signed out.
 function Root() {
   const session = useQuery(sessionQueryOptions);
-  return session.data?.authenticated ? <Home /> : <Landing />;
+  return session.data?.authenticated ? (
+    <Home />
+  ) : (
+    <Suspense fallback={null}>
+      <Landing />
+    </Suspense>
+  );
 }
+
+// The landing page renders a real lesson (Markdown with typeset math, the tutor
+// rail), so importing it here put that whole renderer in Home's first load. A
+// learner never sees it; a visitor loads it after the session check.
+const Landing = lazy(() => import("../components/landing").then((m) => ({ default: m.Landing })));
 
 const pathsListPollConfig = {
   isTerminal: isPathListTerminal,
