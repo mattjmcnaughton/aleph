@@ -1,3 +1,10 @@
+## [1.71.2](https://github.com/mattjmcnaughton/aleph/compare/v1.71.1...v1.71.2) (2026-12-07)
+
+
+### Performance Improvements
+
+* **web:** fetch the push settings once per screen ([7fb1d5d](https://github.com/mattjmcnaughton/aleph/commit/7fb1d5df741ce3d05f9453b8f70adaae3aba55cb))
+
 ## [1.71.1](https://github.com/mattjmcnaughton/aleph/compare/v1.71.0...v1.71.1) (2026-12-07)
 
 
