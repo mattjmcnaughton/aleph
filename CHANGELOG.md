@@ -1,3 +1,10 @@
+## [1.71.1](https://github.com/mattjmcnaughton/aleph/compare/v1.71.0...v1.71.1) (2026-12-07)
+
+
+### Performance Improvements
+
+* **web:** load each screen's code when it is needed ([e8746db](https://github.com/mattjmcnaughton/aleph/commit/e8746dbbf9e529a2730f25ade63071ddfe734ddc))
+
 # [1.71.0](https://github.com/mattjmcnaughton/aleph/compare/v1.70.1...v1.71.0) (2026-12-06)
 
 
