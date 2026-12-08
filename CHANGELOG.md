@@ -1,3 +1,10 @@
+## [1.72.1](https://github.com/mattjmcnaughton/aleph/compare/v1.72.0...v1.72.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **tutor:** Enter sends and Shift+Enter starts a new line in the rails ([61e4603](https://github.com/mattjmcnaughton/aleph/commit/61e4603f2dfb2434dcd1571b5ab48ae8410a9743))
+
 # [1.72.0](https://github.com/mattjmcnaughton/aleph/compare/v1.71.2...v1.72.0) (2026-12-08)
 
 
