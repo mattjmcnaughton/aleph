@@ -1,3 +1,10 @@
+# [1.72.0](https://github.com/mattjmcnaughton/aleph/compare/v1.71.2...v1.72.0) (2026-12-08)
+
+
+### Features
+
+* **flow:** pin a path as Must include on the setup sheet ([3b598c9](https://github.com/mattjmcnaughton/aleph/commit/3b598c975bcc3f0195fb790e0ef0a3bd33366c7f))
+
 ## [1.71.2](https://github.com/mattjmcnaughton/aleph/compare/v1.71.1...v1.71.2) (2026-12-07)
 
 
