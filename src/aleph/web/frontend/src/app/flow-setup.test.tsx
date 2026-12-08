@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { API_V1_BASE, type PathList } from "../lib/api";
+import { readFlow } from "../lib/flow";
 import { seedLesson } from "../mocks/lessons";
 import { COMPLETE_PATH_UNITS, FRESH_PATH_UNITS, MID_PATH_UNITS, seedPath } from "../mocks/paths";
 import { server } from "../mocks/server";
@@ -235,6 +236,81 @@ describe("Flow setup — /flow/new", () => {
     const idEl = await screen.findByTestId("lesson-view-id");
     // FRESH is the only scoped path, so its available lesson opens.
     expect(idEl.textContent).toBe(FRESH_PATH_UNITS[0].lessons[0].id);
+  });
+
+  describe("Must include", () => {
+    it("starts unpinned, offers a pin only on selected paths, and names pins on Start", async () => {
+      seedThreePaths();
+      await gotoSetup();
+      await screen.findByTestId(`flow-path-${FRESH_ID}`);
+
+      expect(screen.getByTestId(`flow-pin-${FRESH_ID}`)).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByTestId(`flow-pin-${MID_ID}`)).toHaveAttribute("aria-pressed", "false");
+      expect(screen.queryByTestId(`flow-pin-${DONE_ID}`)).toBeNull();
+
+      fireEvent.click(screen.getByTestId(`flow-pin-${FRESH_ID}`));
+      expect(screen.getByTestId("flow-start").textContent).toBe(
+        "Start flow · 5 lessons · includes TypeScript",
+      );
+      fireEvent.click(screen.getByTestId(`flow-pin-${MID_ID}`));
+      expect(screen.getByTestId("flow-start").textContent).toBe(
+        "Start flow · 5 lessons · includes SQL performance and TypeScript",
+      );
+
+      // Deselecting a path drops its pin with it.
+      ensureSelected(MID_ID, false);
+      expect(screen.queryByTestId(`flow-pin-${MID_ID}`)).toBeNull();
+      expect(screen.getByTestId("flow-start").textContent).toBe(
+        "Start flow · 3 lessons (all that's left) · includes TypeScript",
+      );
+    });
+
+    it("allows no more pins than the flow has lessons", async () => {
+      // Five live paths so three pins can fill a 3-lesson flow.
+      seedThreePaths();
+      const extra = [
+        "p-extra0-0000-4000-8000-000000000001",
+        "p-extra0-0000-4000-8000-000000000002",
+      ];
+      extra.forEach((id, i) => {
+        seedPath({ id, topic: `Extra ${i}`, level: "new_to_it", units: FRESH_PATH_UNITS });
+      });
+      await gotoSetup();
+      await screen.findByTestId(`flow-path-${FRESH_ID}`);
+      fireEvent.click(screen.getByTestId("flow-length-3"));
+
+      for (const id of [FRESH_ID, MID_ID, extra[0]]) {
+        fireEvent.click(screen.getByTestId(`flow-pin-${id}`));
+      }
+      expect(screen.getByTestId(`flow-pin-${extra[1]}`)).toBeDisabled();
+      // Longer flows stay open; a length below the pin count does not.
+      expect(screen.getByTestId("flow-length-5")).not.toBeDisabled();
+
+      fireEvent.click(screen.getByTestId("flow-length-open"));
+      fireEvent.click(screen.getByTestId(`flow-pin-${extra[1]}`));
+      expect(screen.getByTestId("flow-length-3")).toBeDisabled();
+      expect(screen.getByTestId("flow-length-5")).not.toBeDisabled();
+    });
+
+    it("writes the pins to the flow record on Start, not to the path", async () => {
+      seedThreePaths();
+      await gotoSetup();
+      await screen.findByTestId(`flow-path-${FRESH_ID}`);
+      fireEvent.click(screen.getByTestId(`flow-pin-${FRESH_ID}`));
+
+      fireEvent.click(screen.getByTestId("flow-start"));
+      await screen.findByTestId("lesson-view-id");
+      expect(readFlow()?.required).toEqual([FRESH_ID]);
+    });
+
+    it("prefills pins from Go again's ?required=, kept to the scope", async () => {
+      seedThreePaths();
+      await gotoSetup(`?paths=${FRESH_ID}&required=${FRESH_ID},${MID_ID}`);
+      await waitFor(() =>
+        expect(screen.getByTestId(`flow-pin-${FRESH_ID}`)).toHaveAttribute("aria-pressed", "true"),
+      );
+      expect(screen.queryByTestId(`flow-pin-${MID_ID}`)).toBeNull();
+    });
   });
 
   it("preselects the path named by ?path= when it is eligible", async () => {

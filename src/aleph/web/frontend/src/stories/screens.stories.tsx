@@ -480,6 +480,17 @@ export const LessonReasoningSolid: Story = {
 
 export const FlowSetup: Story = { name: "Flow — setup", args: { url: "/flow/new" } };
 
+export const FlowSetupMustInclude: Story = {
+  name: "Flow — setup, Must include pinned",
+  args: { url: "/flow/new" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByTestId("flow-length-3"));
+    await userEvent.click(await canvas.findByTestId(`flow-pin-${IDS.k8s}`));
+    await expect(canvas.getByTestId("flow-start")).toHaveTextContent(/includes/);
+  },
+};
+
 export const FlowReceipt: Story = {
   name: "Flow — receipt",
   args: { url: "/flow/done" },
@@ -490,6 +501,7 @@ export const FlowReceipt: Story = {
       length: 5,
       order: "interleave",
       paths: [IDS.rust, IDS.k8s],
+      required: [IDS.k8s],
       cursor: 0,
       current: null,
       next: null,

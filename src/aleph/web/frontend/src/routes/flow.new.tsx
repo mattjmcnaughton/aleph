@@ -18,13 +18,15 @@ export const Route = createFileRoute("/flow/new")({
   // `?path=` preselects a scope (from a path view's "Start a flow" link, D14);
   // `?length=`/`?order=`/`?paths=` are *Go again*'s prefill (§5.4) — all
   // optional, all read once at mount, never re-read live off the URL.
+  // `?required=` carries Go again's **Must include** pins.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { path?: string; length?: string; order?: string; paths?: string } => ({
+  ): { path?: string; length?: string; order?: string; paths?: string; required?: string } => ({
     path: typeof search.path === "string" ? search.path : undefined,
     length: typeof search.length === "string" ? search.length : undefined,
     order: typeof search.order === "string" ? search.order : undefined,
     paths: typeof search.paths === "string" ? search.paths : undefined,
+    required: typeof search.required === "string" ? search.required : undefined,
   }),
   component: FlowSetup,
 });
@@ -57,6 +59,9 @@ function FlowSetup() {
   // (below) — distinct from `[]`, which is a learner having cleared every
   // pick, so the derive-once effect never runs a second time and clobbers it.
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
+  // **Must include** pins: per flow, never saved to the path. Start unpinned
+  // unless Go again carried pins over.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
 
   // Only a `ready` path has anything a flow can read (§5.1 — the sheet reads
@@ -73,6 +78,8 @@ function FlowSetup() {
       .filter((id) => selectablePaths.some((p) => p.id === id));
     if (fromGoAgain && fromGoAgain.length > 0) {
       setSelectedIds(fromGoAgain);
+      const pins = search.required?.split(",").filter((id) => fromGoAgain.includes(id)) ?? [];
+      setPinnedIds(length === null ? pins : pins.slice(0, length));
       return;
     }
     if (search.path && selectablePaths.some((p) => p.id === search.path)) {
@@ -85,7 +92,7 @@ function FlowSetup() {
     // selection exactly once": once it has set state, every later run
     // (triggered by a refetch reshaping `selectablePaths`, say) returns
     // before touching it, so the learner's own picks are never overwritten.
-  }, [paths, selectedIds, selectablePaths, search.paths, search.path]);
+  }, [paths, selectedIds, selectablePaths, search.paths, search.path, search.required, length]);
 
   const selected = selectedIds ?? [];
   // Scope order: display order of the ready-paths list, filtered to what is
@@ -97,34 +104,55 @@ function FlowSetup() {
   const left = scopePaths.reduce((sum, p) => sum + lessonsLeft(p), 0);
   const allSelected =
     selectablePaths.length > 0 && selectablePaths.every((p) => selected.includes(p.id));
+  // Pins in scope order; a pin only ever sits on a selected path.
+  const requiredPaths = scopePaths.filter((p) => pinnedIds.includes(p.id));
+  const requiredIds = requiredPaths.map((p) => p.id);
+  // At most as many pins as the flow has lessons: past that, a pin is a
+  // promise the flow cannot keep.
+  const pinsFull = length !== null && requiredIds.length >= length;
 
   function togglePath(pathId: string) {
+    if (selected.includes(pathId)) {
+      setPinnedIds((current) => current.filter((id) => id !== pathId));
+    }
     setSelectedIds((current) => {
       const base = current ?? [];
       return base.includes(pathId) ? base.filter((id) => id !== pathId) : [...base, pathId];
     });
   }
 
+  function togglePin(pathId: string) {
+    setPinnedIds((current) =>
+      current.includes(pathId) ? current.filter((id) => id !== pathId) : [...current, pathId],
+    );
+  }
+
   function toggleSelectAll() {
+    if (allSelected) setPinnedIds([]);
     setSelectedIds(allSelected ? [] : selectablePaths.map((p) => p.id));
   }
 
   const capped = length !== null && length > left;
   const n = length === null ? null : Math.min(length, left);
+  const includes =
+    requiredPaths.length > 0 ? ` · includes ${joinTitles(requiredPaths.map((p) => p.title))}` : "";
   const startLabel =
     scopeIds.length === 0
       ? "Pick a path to start"
       : length === null
-        ? "Start flow · until I stop"
-        : `Start flow · ${n} ${n === 1 ? "lesson" : "lessons"}${capped ? " (all that's left)" : ""}`;
+        ? `Start flow · until I stop${includes}`
+        : `Start flow · ${n} ${n === 1 ? "lesson" : "lessons"}${capped ? " (all that's left)" : ""}${includes}`;
 
-  const firstUp = firstUpText(order, scopePaths);
+  const firstUp = firstUpText(order, scopePaths, length, requiredIds);
 
   function onStart() {
     if (paths === undefined || scopeIds.length === 0 || starting) return;
     setStarting(true);
     try {
-      const firstLessonId = startFlow({ length, order, paths: scopeIds }, paths);
+      const firstLessonId = startFlow(
+        { length, order, paths: scopeIds, required: requiredIds },
+        paths,
+      );
       navigate({ to: "/lessons/$lessonId", params: { lessonId: firstLessonId } });
     } catch (error) {
       // NoEligiblePathError is a guard (lib/flow.ts) — the button above is
@@ -173,6 +201,7 @@ function FlowSetup() {
                   key={option}
                   value={option}
                   active={length === option}
+                  disabled={option < requiredIds.length}
                   onSelect={() => setLength(option)}
                 />
               ))}
@@ -214,10 +243,18 @@ function FlowSetup() {
                   key={path.id}
                   path={path}
                   selected={selected.includes(path.id)}
+                  pinned={requiredIds.includes(path.id)}
+                  pinDisabled={pinsFull && !requiredIds.includes(path.id)}
                   onToggle={() => togglePath(path.id)}
+                  onTogglePin={() => togglePin(path.id)}
                 />
               ))}
             </div>
+            <p data-testid="flow-pin-hint" className="mt-2 text-xs text-slate">
+              {pinsFull
+                ? `A ${length}-lesson flow can include at most ${length} pinned paths.`
+                : "Must include gives a path at least one lesson in this flow."}
+            </p>
           </div>
 
           {scopeIds.length >= 2 ? (
@@ -279,10 +316,12 @@ function FlowSetup() {
 function LengthButton({
   value,
   active,
+  disabled,
   onSelect,
 }: {
   value: number;
   active: boolean;
+  disabled: boolean;
   onSelect: () => void;
 }) {
   return (
@@ -290,8 +329,9 @@ function LengthButton({
       type="button"
       data-testid={`flow-length-${value}`}
       aria-pressed={active}
+      disabled={disabled}
       onClick={onSelect}
-      className={`rounded-md px-2 py-3 text-[13px] font-semibold tabular-nums transition-colors ${
+      className={`rounded-md px-2 py-3 text-[13px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
         active ? "bg-teal text-night" : "bg-elevated text-mist"
       }`}
     >
@@ -303,45 +343,72 @@ function LengthButton({
 function PathPick({
   path,
   selected,
+  pinned,
+  pinDisabled,
   onToggle,
+  onTogglePin,
 }: {
   path: PathSummary;
   selected: boolean;
+  pinned: boolean;
+  pinDisabled: boolean;
   onToggle: () => void;
+  onTogglePin: () => void;
 }) {
   const finished = path.next_lesson === null;
   const left = lessonsLeft(path);
   return (
-    <button
-      type="button"
-      data-testid={`flow-path-${path.id}`}
-      aria-pressed={selected}
-      disabled={finished}
-      onClick={onToggle}
-      className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors ${
-        selected ? "bg-elevated ring-1 ring-teal/55" : "bg-elevated"
-      } disabled:cursor-not-allowed disabled:opacity-45`}
+    <div
+      className={`flex items-center rounded-md bg-elevated transition-colors ${
+        selected ? "ring-1 ring-teal/55" : ""
+      }`}
     >
-      <span
-        aria-hidden="true"
-        className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-[13px] font-bold ${
-          selected
-            ? "bg-teal text-night"
-            : "bg-transparent text-transparent ring-1 ring-inset ring-faint"
-        }`}
+      <button
+        type="button"
+        data-testid={`flow-path-${path.id}`}
+        aria-pressed={selected}
+        disabled={finished}
+        onClick={onToggle}
+        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45"
       >
-        ✓
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-semibold text-porcelain">
-          {path.title}
+        <span
+          aria-hidden="true"
+          className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-[13px] font-bold ${
+            selected
+              ? "bg-teal text-night"
+              : "bg-transparent text-transparent ring-1 ring-inset ring-faint"
+          }`}
+        >
+          ✓
         </span>
-        <span className="block truncate text-xs text-mist">
-          {finished ? "Finished — nothing left to flow" : `Next: ${path.next_lesson?.title}`}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-semibold text-porcelain">
+            {path.title}
+          </span>
+          <span className="block truncate text-xs text-mist">
+            {finished ? "Finished — nothing left to flow" : `Next: ${path.next_lesson?.title}`}
+          </span>
         </span>
-      </span>
-      <span className="shrink-0 text-[11.5px] tabular-nums text-slate">{left} left</span>
-    </button>
+        <span className="shrink-0 text-[11.5px] tabular-nums text-slate">{left} left</span>
+      </button>
+      {selected ? (
+        <button
+          type="button"
+          data-testid={`flow-pin-${path.id}`}
+          aria-pressed={pinned}
+          aria-label={`Must include ${path.title}`}
+          disabled={pinDisabled}
+          onClick={onTogglePin}
+          className={`mr-2.5 shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+            pinned
+              ? "bg-teal text-night"
+              : "text-mist ring-1 ring-inset ring-faint hover:text-porcelain"
+          }`}
+        >
+          Must include
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -387,7 +454,12 @@ function OrderOption({
  * against a throwaway seed record (cursor 0, nothing completed): interleave
  * and serial never touch `rng`, so `Math.random` here is inert.
  */
-function firstUpText(order: FlowOrder, scopePaths: PathSummary[]): string {
+function firstUpText(
+  order: FlowOrder,
+  scopePaths: PathSummary[],
+  length: number | null,
+  required: string[],
+): string {
   if (scopePaths.length === 0) return "Nothing to flow yet";
   if (order === "random" && scopePaths.length > 1) {
     return "First up: whichever path the draw lands on";
@@ -395,9 +467,10 @@ function firstUpText(order: FlowOrder, scopePaths: PathSummary[]): string {
   const seed: FlowRecord = {
     version: 1,
     startedAt: "",
-    length: null,
+    length,
     order,
     paths: scopePaths.map((p) => p.id),
+    required,
     cursor: 0,
     current: null,
     next: null,
@@ -408,4 +481,10 @@ function firstUpText(order: FlowOrder, scopePaths: PathSummary[]): string {
   if (picked === null) return "Nothing to flow yet";
   const path = scopePaths.find((p) => p.id === picked.next.pathId);
   return `First up: ${path?.next_lesson?.title ?? ""}`;
+}
+
+/** "Spanish", "Spanish and Go", "Spanish, Go and Rust". */
+function joinTitles(titles: string[]): string {
+  if (titles.length <= 1) return titles.join("");
+  return `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
 }

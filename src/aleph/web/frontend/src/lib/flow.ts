@@ -52,6 +52,10 @@ export interface FlowRecord {
   order: FlowOrder;
   /** Flow scope: path ids in the order the learner picked them. */
   paths: string[];
+  /** **Must include**: the pinned paths, a subset of `paths`, each owed at
+   *  least one lesson (flow-order.ts `drawPool`). A record written before
+   *  pins existed has no such field and reads as `[]` (see `snapshot`). */
+  required: string[];
   /** interleave/serial: index into `paths` of the path to draw from next. */
   cursor: number;
   /** The lesson the flow is on right now. */
@@ -125,6 +129,9 @@ function isValidRecord(value: unknown): value is FlowRecord {
     isFlowOrder(record.order) &&
     Array.isArray(record.paths) &&
     record.paths.every((path) => typeof path === "string") &&
+    (record.required === undefined ||
+      (Array.isArray(record.required) &&
+        record.required.every((path) => typeof path === "string"))) &&
     typeof record.cursor === "number" &&
     (record.current === null || isLessonRef(record.current)) &&
     (record.next === null || isLessonRef(record.next)) &&
@@ -200,8 +207,10 @@ function snapshot(): FlowRecord | null {
     return null;
   }
 
-  cachedRecord = parsed;
-  return parsed;
+  // A record from before **Must include** has no `required`; it reads as
+  // "nothing pinned" rather than being discarded mid-flow.
+  cachedRecord = { ...parsed, required: parsed.required ?? [] };
+  return cachedRecord;
 }
 
 /**
@@ -259,6 +268,8 @@ export interface StartFlowInput {
   order: FlowOrder;
   /** Flow scope: path ids in the order the learner picked them. */
   paths: string[];
+  /** **Must include**: the pinned paths, at most `length` of them. */
+  required: string[];
 }
 
 /**
@@ -277,6 +288,7 @@ export function startFlow(input: StartFlowInput, summaries: PathSummary[]): stri
     length: input.length,
     order: input.order,
     paths: input.paths,
+    required: input.required,
     cursor: 0,
     current: null,
     next: null,

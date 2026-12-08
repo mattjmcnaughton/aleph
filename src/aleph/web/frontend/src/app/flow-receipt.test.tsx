@@ -38,6 +38,7 @@ function seedReceiptRecord(overrides: Partial<FlowRecord> = {}): void {
     length: 3,
     order: "interleave",
     paths: [PATH_A, PATH_B],
+    required: [],
     cursor: 0,
     current: null,
     next: null,
@@ -201,6 +202,23 @@ describe("Flow receipt — /flow/done", () => {
       expect(screen.getByTestId(`flow-path-${PATH_A}`).getAttribute("aria-pressed")).toBe("true");
       expect(screen.getByTestId(`flow-path-${PATH_B}`).getAttribute("aria-pressed")).toBe("true");
     });
+  });
+
+  it("marks pinned paths in the ledger, and 'Go again' carries the pins", async () => {
+    seedLandedPaths();
+    seedReceiptRecord({ required: [PATH_B] });
+    await gotoReceipt();
+
+    expect(screen.getByTestId(`flow-receipt-pinned-${PATH_B}`).textContent).toBe("Must include");
+    expect(screen.queryByTestId(`flow-receipt-pinned-${PATH_A}`)).toBeNull();
+
+    fireEvent.click(screen.getByTestId("flow-receipt-again"));
+
+    await screen.findByTestId("flow-setup");
+    await waitFor(() =>
+      expect(screen.getByTestId(`flow-pin-${PATH_B}`).getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(screen.getByTestId(`flow-pin-${PATH_A}`).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("Home clears the record", async () => {

@@ -6,6 +6,12 @@
 > supersede the original single-path / Interleave defaults below. Setup preferences
 > are not saved in local storage; the per-tab flow record is unchanged.
 
+> **Must include amendment (2026-12-08):** Each selected path on the setup sheet has a
+> **Must include** pin, so a short Random flow cannot leave out a path the learner cares about.
+> Pins are per flow: they start off, live only in the client-side record (`required`), and are
+> never saved to the path; no column, migration or API change. At most `length` pins. Drawing
+> rule in §5.2; Go again carries the pins as `?required=` and the receipt marks pinned paths.
+
 > **Current amendment:** Flashcard drafting, review links, draft batches, and learner Settings
 > were removed after this design shipped. Clauses D7 and D11 and all draft/settings/review
 > implementation notes below are retained only as historical context. Current Flow is a bounded
@@ -139,6 +145,7 @@ export interface FlowRecord {
   length: number | null;         // Flow length; null = until I stop
   order: FlowOrder;
   paths: string[];               // Flow scope: path ids in the order the learner picked them
+  required: string[];            // Must include: pinned path ids, a subset of `paths`, at most `length`
   cursor: number;                // interleave/serial: index into `paths` of the path to draw from next
   current: { lessonId: string; pathId: string } | null;   // the lesson the flow is on
   next: { lessonId: string; pathId: string } | null;      // pre-drawn look-ahead (D8), or null
@@ -150,12 +157,13 @@ export interface FlowRecord {
 **Store rules.**
 
 - `readFlow(): FlowRecord | null` parses and validates (`version === 1`, arrays of strings, etc.);
-  anything malformed is treated as `null` *and removed*. Wrap every `sessionStorage` access in
+  anything malformed is treated as `null` *and removed*. A record without `required` (written
+  before Must include) reads as `required: []`, so the version stays 1. Wrap every `sessionStorage` access in
   `try/catch` — a browser with storage blocked must behave as "no flow", never throw.
 - `writeFlow(record)`, `clearFlow()`. Both notify subscribers; `useFlow()` is
   `useSyncExternalStore(subscribe, readFlow, () => null)`. Subscribers are in-tab listeners plus the
   `storage` event (harmless; `sessionStorage` is per-tab).
-- `startFlow({ length, order, paths }, summaries)` builds the record, draws the first `current`
+- `startFlow({ length, order, paths, required }, summaries)` builds the record, draws the first `current`
   (§5.2 with `cursor = 0`), pre-draws `next`, writes, and returns the first lesson id for navigation.
   Throws if no path is eligible — the sheet's button is disabled in that state, so this is a guard.
 - Nothing else writes storage. All state transitions are pure functions over `FlowRecord` in
@@ -193,6 +201,13 @@ export function pickNext(
 - **random:** uniform draw over `eligible`; when two or more are eligible, exclude the path of
   `flow.current` so the same path is never drawn twice running. (A single eligible path is drawn
   every time — that is not a bug, the scope has run down to it.)
+
+**Must include.** Before the order's rule runs, `pickNext` narrows the pool. A pinned path is
+*owed* while it is in `required`, still eligible, and not yet drawn (not in `completed`, not
+`current`). With a count, the draw is as above until the lessons left to draw (this one included)
+equal the number of paths owed; from then on the order's rule runs over the owed paths only. With
+"until I stop", the owed paths go first. A pinned path that runs dry is no longer owed, so its
+requirement drops. Pins never lengthen a flow: it still ends at its length.
 
 The chosen lesson is always `path.next_lesson.id` — Progression's next available lesson.
 
@@ -259,7 +274,8 @@ Reads the record. If none, redirect to `/`. Renders, in order (mock screen 04):
 - Three stats: lessons, paths (distinct `pathId`s in `completed`), Quick checks
   (`correct / with an outcome`; hidden if no completion had an outcome).
 - `StreakLine` fed by `progressSummaryQueryOptions(streaksEnabled)` — decoration, unchanged contract.
-- "Where it landed": one row per path — title from the paths list, `k lessons · done of total`.
+- "Where it landed": one row per path — title from the paths list, `k lessons · done of total`,
+  with a `Must include` mark on pinned paths.
 - Drafts batch (D7): for each `completed` lesson, `useQueries` over
   `flashcardDraftsQueryOptions(lessonId, flashcardsEnabled)`; render a `DraftList` per lesson with
   drafts in state `generated` (keep mutation per lesson, same as the lesson route's). Header
@@ -282,8 +298,9 @@ receipt stands still.
 
 ### 5.6 The setup sheet (`/flow/new`)
 
-Search: `{ path?: string; length?: string; order?: string; paths?: string }` (all optional;
-`paths` comma-separated — used only by *Go again*). Reads `pathsListQueryOptions`.
+Search: `{ path?: string; length?: string; order?: string; paths?: string; required?: string }`
+(all optional; `paths` and `required` comma-separated — used only by *Go again*, which carries
+the pins). Reads `pathsListQueryOptions`.
 
 - **How many lessons** — four segmented buttons `3 · 5 · 8 · Until I stop`, `aria-pressed`;
   default `5`.
@@ -291,11 +308,15 @@ Search: `{ path?: string; length?: string; order?: string; paths?: string }` (al
   `N left`; finished paths disabled. **Select all** text button in the header, flipping to
   **Clear** when every selectable path is selected. Default selection: `?path=` if given, else the
   `pickResumeTarget` path, else the first eligible.
+- **Must include** — a pin on each selected row, off by default (Go again's pins aside),
+  `aria-pressed`. Deselecting a path drops its pin. At most `length` pins: once full, the other
+  pins disable, and lengths below the pin count disable. Pins are per flow, never saved.
 - **Order** — three stacked radio-styled buttons, shown only when two or more paths are selected;
   default Interleave.
 - Footer: `First up: <title>` (for Random with ≥2 paths: "whichever path the draw lands on");
   primary button **Start flow · n lessons** where `n = min(length, Σ left)` with the suffix
-  ` (all that's left)` when capped, or **Start flow · until I stop**; disabled and reading
+  ` (all that's left)` when capped, or **Start flow · until I stop**, followed by
+  ` · includes <pinned titles>` when anything is pinned; disabled and reading
   `Pick a path to start` with nothing selected. **Not now** link → `/`.
 - Start: `startFlow(...)` then navigate to the first lesson.
 - Empty state (no eligible path at all): a `StateCard` saying so with a *New path* link.

@@ -42,6 +42,25 @@ export interface PickedNext {
 }
 
 /**
+ * The paths a draw may choose from once **Must include** is applied. A pinned
+ * path still owed a lesson is one in `flow.required`, still eligible (a dry
+ * pinned path drops its requirement), and not yet drawn (not in `completed`,
+ * not `current`). While any is owed, an open-ended flow draws only from them
+ * (pinned paths go first); a counted flow draws as usual until the lessons
+ * left to draw, this one included, equal the number owed, then draws only
+ * from them.
+ */
+function drawPool(flow: FlowRecord, eligible: PathSummary[]): PathSummary[] {
+  const drawn = new Set(flow.completed.map((completion) => completion.pathId));
+  if (flow.current !== null) drawn.add(flow.current.pathId);
+  const owed = eligible.filter((path) => flow.required.includes(path.id) && !drawn.has(path.id));
+  if (owed.length === 0) return eligible;
+  if (flow.length === null) return owed;
+  const toDraw = flow.length - flow.completed.length - (flow.current === null ? 0 : 1);
+  return toDraw <= owed.length ? owed : eligible;
+}
+
+/**
  * Draw the next lesson (flow TDD §5.2). `eligible` must already be `flow.paths
  * ∩` {ready, has a next lesson}, in scope order — callers get that from
  * `eligiblePaths(summaries, flow.paths)`; this function does not re-filter.
@@ -55,6 +74,7 @@ export function pickNext(
   rng: () => number,
 ): PickedNext | null {
   if (eligible.length === 0) return null;
+  const pool = drawPool(flow, eligible);
 
   switch (flow.order) {
     case "interleave": {
@@ -65,7 +85,7 @@ export function pickNext(
       for (let offset = 0; offset < scopeLength; offset++) {
         const scopeIndex = (flow.cursor + offset) % scopeLength;
         const pathId = flow.paths[scopeIndex];
-        const path = eligible.find((candidate) => candidate.id === pathId);
+        const path = pool.find((candidate) => candidate.id === pathId);
         if (path?.next_lesson) {
           return {
             next: { lessonId: path.next_lesson.id, pathId: path.id },
@@ -82,7 +102,7 @@ export function pickNext(
       // snapshot of which scope slot is live.
       for (let scopeIndex = 0; scopeIndex < flow.paths.length; scopeIndex++) {
         const pathId = flow.paths[scopeIndex];
-        const path = eligible.find((candidate) => candidate.id === pathId);
+        const path = pool.find((candidate) => candidate.id === pathId);
         if (path?.next_lesson) {
           return { next: { lessonId: path.next_lesson.id, pathId: path.id }, cursor: scopeIndex };
         }
@@ -94,14 +114,12 @@ export function pickNext(
       // path exists — the anti-repeat rule (D3). With exactly one eligible
       // path left, that same path is drawn again; that is the scope running
       // down to it, not a bug (flow TDD §5.2).
-      let pool = eligible;
-      if (eligible.length > 1 && flow.current !== null) {
-        const withoutCurrent = eligible.filter(
-          (candidate) => candidate.id !== flow.current?.pathId,
-        );
-        if (withoutCurrent.length > 0) pool = withoutCurrent;
+      let candidates = pool;
+      if (pool.length > 1 && flow.current !== null) {
+        const withoutCurrent = pool.filter((candidate) => candidate.id !== flow.current?.pathId);
+        if (withoutCurrent.length > 0) candidates = withoutCurrent;
       }
-      const draw = pool[Math.floor(rng() * pool.length)];
+      const draw = candidates[Math.floor(rng() * candidates.length)];
       if (!draw?.next_lesson) return null;
       return { next: { lessonId: draw.next_lesson.id, pathId: draw.id }, cursor: flow.cursor };
     }

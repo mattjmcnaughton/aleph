@@ -98,6 +98,7 @@ function baseRecord(overrides: Partial<FlowRecord>): FlowRecord {
     length: 3,
     order: "interleave",
     paths: [],
+    required: [],
     cursor: 0,
     current: null,
     next: null,
@@ -486,6 +487,28 @@ describe("Lesson route in a flow", () => {
     // GET that is itself A[1]'s generation trigger, fire-and-forget.
     await waitFor(() => expect(readFlow()?.next).toEqual({ lessonId: A[1], pathId: PATH_A }));
     await waitFor(() => expect(lessonGetRequestCount(A[1])).toBeGreaterThan(0));
+  });
+
+  it("a pinned path is drawn once the lessons left equal the pins owed, over the path in turn", async () => {
+    // Serial would stay on A for A[1]; with B pinned and one lesson left,
+    // the advance must open B instead.
+    seedTwoPathFlow();
+    writeFlow(
+      baseRecord({
+        length: 2,
+        order: "serial",
+        paths: [PATH_A, PATH_B],
+        required: [PATH_B],
+        current: { lessonId: A[0], pathId: PATH_A },
+      }),
+    );
+
+    window.history.pushState({}, "", `/lessons/${A[0]}`);
+    render(<App />);
+    await workTheLesson();
+    fireEvent.click(await screen.findByTestId("flow-advance-go"));
+    await screen.findByTestId("lesson-read-passage");
+    expect(screen.getByTestId("lesson-view-id").textContent).toBe(B[0]);
   });
 
   it("a serial scope's look-ahead lands on the same path, so no prefetch GET fires (fix plan item 2)", async () => {

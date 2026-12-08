@@ -53,6 +53,7 @@ function bareRecord(overrides: Partial<FlowRecord> = {}): FlowRecord {
     length: 5,
     order: "interleave",
     paths: ["a"],
+    required: [],
     cursor: 0,
     current: { lessonId: "l1", pathId: "a" },
     next: null,
@@ -78,6 +79,13 @@ describe("readFlow / writeFlow / clearFlow", () => {
     clearFlow();
     expect(readFlow()).toBeNull();
     expect(window.sessionStorage.getItem(FLOW_STORAGE_KEY)).toBeNull();
+  });
+
+  it("reads a record written before Must include as having nothing pinned", () => {
+    const { required: _, ...legacy } = bareRecord();
+    window.sessionStorage.setItem(FLOW_STORAGE_KEY, JSON.stringify(legacy));
+    expect(readFlow()?.required).toEqual([]);
+    expect(readFlow()?.paths).toEqual(["a"]);
   });
 
   it("rejects and removes a record with the wrong version", () => {
@@ -140,7 +148,10 @@ describe("useFlow", () => {
 describe("startFlow", () => {
   it("draws the first lesson, pre-draws the look-ahead, and writes the record", () => {
     const summaries = [summary("a"), summary("b")];
-    const firstId = startFlow({ length: 5, order: "interleave", paths: ["a", "b"] }, summaries);
+    const firstId = startFlow(
+      { length: 5, order: "interleave", paths: ["a", "b"], required: [] },
+      summaries,
+    );
 
     expect(firstId).toBe("a-next");
     const record = readFlow();
@@ -158,7 +169,9 @@ describe("startFlow", () => {
     // this GET). `next` is dropped to `null` rather than stored as the lesson
     // already on screen; `advanceRecord` falls through to a fresh `pickNext`
     // at the next advance regardless (flow-order.test.ts's own coverage).
-    const firstId = startFlow({ length: 3, order: "interleave", paths: ["a"] }, [summary("a")]);
+    const firstId = startFlow({ length: 3, order: "interleave", paths: ["a"], required: [] }, [
+      summary("a"),
+    ]);
     expect(firstId).toBe("a-next");
     expect(readFlow()?.next).toBeNull();
   });
@@ -168,7 +181,7 @@ describe("startFlow", () => {
     // dry — its own look-ahead draw lands on that same path as `current` for
     // as long as "a" still has a `next_lesson`, exactly like the single-path
     // case above.
-    const firstId = startFlow({ length: 5, order: "serial", paths: ["a", "b"] }, [
+    const firstId = startFlow({ length: 5, order: "serial", paths: ["a", "b"], required: [] }, [
       summary("a"),
       summary("b"),
     ]);
@@ -180,7 +193,7 @@ describe("startFlow", () => {
     // Interleave's second draw moves scope-index on from the first, so with
     // two eligible paths it lands on "b" — a genuine look-ahead, unlike the
     // same-path cases above.
-    const firstId = startFlow({ length: 5, order: "interleave", paths: ["a", "b"] }, [
+    const firstId = startFlow({ length: 5, order: "interleave", paths: ["a", "b"], required: [] }, [
       summary("a"),
       summary("b"),
     ]);
@@ -190,9 +203,9 @@ describe("startFlow", () => {
 
   it("throws NoEligiblePathError and writes nothing when the scope is dry", () => {
     const summaries = [summary("a", { nextLessonId: null })];
-    expect(() => startFlow({ length: 5, order: "interleave", paths: ["a"] }, summaries)).toThrow(
-      NoEligiblePathError,
-    );
+    expect(() =>
+      startFlow({ length: 5, order: "interleave", paths: ["a"], required: [] }, summaries),
+    ).toThrow(NoEligiblePathError);
     expect(readFlow()).toBeNull();
   });
 
@@ -202,12 +215,15 @@ describe("startFlow", () => {
     // would re-run from a stale cursor and repeat a path interleave already
     // passed. Scope order [a, b]: draw 1 -> a (cursor 0 -> 1), draw 2 -> b
     // (cursor 1 -> 0) — the record must land on cursor 0, not 1.
-    startFlow({ length: 5, order: "interleave", paths: ["a", "b"] }, [summary("a"), summary("b")]);
+    startFlow({ length: 5, order: "interleave", paths: ["a", "b"], required: [] }, [
+      summary("a"),
+      summary("b"),
+    ]);
     expect(readFlow()?.cursor).toBe(0);
   });
 
   it("records the exact length and order the learner picked", () => {
-    startFlow({ length: null, order: "random", paths: ["a"] }, [summary("a")]);
+    startFlow({ length: null, order: "random", paths: ["a"], required: [] }, [summary("a")]);
     const record = readFlow();
     expect(record?.length).toBeNull();
     expect(record?.order).toBe("random");

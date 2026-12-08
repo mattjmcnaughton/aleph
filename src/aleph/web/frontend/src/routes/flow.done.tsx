@@ -147,6 +147,8 @@ function FlowReceipt() {
     length: flow.length === null ? "open" : String(flow.length),
     order: flow.order,
     paths: flow.paths.join(","),
+    // Only when something was pinned, so an unpinned flow's link stays as it was.
+    ...(flow.required.length > 0 ? { required: flow.required.join(",") } : {}),
   };
 
   return (
@@ -214,7 +216,17 @@ function FlowReceipt() {
                   className={`flex items-center justify-between gap-3 py-3 text-[15px] ${rise(5 + index).className}`}
                   style={rise(5 + index).style}
                 >
-                  <span className="min-w-0 truncate">{pathTitle(row.pathId)}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{pathTitle(row.pathId)}</span>
+                    {flow.required.includes(row.pathId) ? (
+                      <span
+                        data-testid={`flow-receipt-pinned-${row.pathId}`}
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-teal-bright ring-1 ring-inset ring-teal/55"
+                      >
+                        Must include
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="shrink-0 tabular-nums text-mist">
                     {row.count} {row.count === 1 ? "lesson" : "lessons"}
                     {progress

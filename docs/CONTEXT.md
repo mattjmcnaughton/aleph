@@ -168,6 +168,7 @@ Spec: [Flow TDD](tdds/flow.md), mock: [Flow mode](mocks/aleph-flow-mode.html).
 | **Flow** | A bounded run of lessons taken one after the other, where each completed lesson opens the next without the learner choosing. Scoped at the door by a **Flow length** and a **Flow scope**; ends when the length is reached, the scope runs dry, or the learner ends it — and leaving *is* ending: any navigation away from the flow's lesson or setup route clears it. A run of ordinary lessons — every completion inside it is an ordinary **Mark complete**; streaks, Active day and Activation are untouched, and nothing about a flow is stored on the server. |
 | **Flow length** | How many lessons the flow will take — a count (3, 5, 8), or open-ended ("until I stop"). Fixed at the door; the only thing that changes it mid-flow is ending it. |
 | **Flow scope** | Which paths the flow draws lessons from, and in what order — **Interleave** (paths take turns in the order picked), **Random** (the default; a path drawn afresh for every lesson), or **one path at a time** (finish the first before touching the next). New flows default to every active path (ready with a next available lesson); explicit path links and *Go again* prefills override that default. Within a path the order is always Progression's: that path's next available lesson — Random picks the *path*, never a lesson out of order. Always paths, never a **Beat**: a Beat is not a path, so it is never offered here and a **Brief** is never a lesson a flow can open. |
+| **Must include** | A pin on a path in one flow's **Flow scope** that guarantees the flow gives it at least one lesson. Per flow, set on the setup sheet, never saved to the path; at most as many pins as the **Flow length**. The flow draws as usual until the lessons left equal the pinned paths not yet drawn, then draws only from those; with "until I stop", pinned paths go first. A pinned path that runs dry drops its requirement. *Go again* carries the pins. |
 
 ## Public profiles
 
@@ -255,6 +256,6 @@ phase:
   [TDD](tdds/phase-5-streaks.md)), the same pull-forward move Phase 2B was.
   **Daily streak**, **Path streak**, **Active day** and **Best streak** above
   are built and **launched** 
-- **Flow** / **Flow length** / **Flow scope** — the Flow section above: **built and
+- **Flow** / **Flow length** / **Flow scope** / **Must include** — the Flow section above: **built and
   shipped** ([TDD](tdds/flow.md)). Flow is **100% client-side**: no table, no route, no
   migration.

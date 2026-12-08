@@ -44,6 +44,7 @@ function record(overrides: Partial<FlowRecord> = {}): FlowRecord {
     length: 5,
     order: "interleave",
     paths: ["a", "b"],
+    required: [],
     cursor: 0,
     current: null,
     next: null,
@@ -281,4 +282,123 @@ describe("advanceRecord", () => {
     // Serial re-derives from scope order: "a" is still eligible and first.
     expect(result.current).toEqual({ lessonId: "a-next", pathId: "a" });
   });
+});
+
+describe("Must include (flow.required)", () => {
+  const abc = () => [summary("a"), summary("b"), summary("c")];
+
+  it("draws as usual while more lessons are left than pinned paths owed", () => {
+    // length 3, "a" on screen: two lessons left to draw, one pin owed.
+    const flow = record({
+      length: 3,
+      paths: ["a", "b", "c"],
+      required: ["c"],
+      current: { lessonId: "a-prev", pathId: "a" },
+      cursor: 1,
+    });
+    expect(pickNext(flow, abc(), seededRng([0]))?.next.pathId).toBe("b");
+  });
+
+  it.each([
+    ["interleave", [0]],
+    ["serial", [0]],
+    ["random", [0]],
+  ] as const)(
+    "%s draws only the owed pinned path once lessons left equal pins owed",
+    (order, rng) => {
+      // length 2, "a" on screen: one lesson left, "c" still owed. Unpinned,
+      // each order would draw "b" here (interleave: next in turn; serial: "a"
+      // again; random with rng 0: first of the non-current pool).
+      const flow = record({
+        length: 2,
+        order,
+        paths: ["a", "b", "c"],
+        required: ["c"],
+        current: { lessonId: "a-prev", pathId: "a" },
+        cursor: 1,
+      });
+      expect(pickNext(flow, abc(), seededRng([...rng]))?.next.pathId).toBe("c");
+    },
+  );
+
+  it("counts the lesson on screen as drawn, so a pinned current path is not owed again", () => {
+    const flow = record({
+      length: 2,
+      order: "serial",
+      paths: ["a", "b"],
+      required: ["a"],
+      current: { lessonId: "a-prev", pathId: "a" },
+    });
+    expect(pickNext(flow, [summary("a"), summary("b")], seededRng([0]))?.next.pathId).toBe("a");
+  });
+
+  it("drops the requirement of a pinned path that has run dry", () => {
+    const flow = record({
+      length: 2,
+      paths: ["a", "b", "c"],
+      required: ["c"],
+      current: { lessonId: "a-prev", pathId: "a" },
+      cursor: 1,
+    });
+    const summaries = [summary("a"), summary("b"), summary("c", { nextLessonId: null })];
+    const eligible = eligiblePaths(summaries, flow.paths);
+    expect(pickNext(flow, eligible, seededRng([0]))?.next.pathId).toBe("b");
+  });
+
+  it("with as many pins as lessons, the whole flow is the pinned paths", () => {
+    let flow = record({ length: 2, paths: ["a", "b", "c"], required: ["b", "c"] });
+    const first = pickNext(flow, abc(), seededRng([0]));
+    expect(first?.next.pathId).toBe("b");
+    flow = { ...flow, current: first?.next ?? null, cursor: first?.cursor ?? 0 };
+
+    const done = { lessonId: "b-next", pathId: "b", title: "B", outcome: null };
+    flow = advanceRecord(flow, done, abc(), seededRng([0]));
+    expect(flow.current?.pathId).toBe("c");
+
+    flow = advanceRecord(flow, { ...done, pathId: "c" }, abc(), seededRng([0]));
+    expect(flow.endedReason).toBe("length");
+    expect(flow.completed.map((c) => c.pathId)).toEqual(["b", "c"]);
+  });
+
+  it("ends at the length without stretching the flow for a pin it could not reach", () => {
+    // "b" is pinned but the flow is at its length: pins never add lessons.
+    const flow = record({ length: 1, required: ["b"], current: { lessonId: "l1", pathId: "a" } });
+    const completion = { lessonId: "l1", pathId: "a", title: "A", outcome: null };
+    const result = advanceRecord(flow, completion, [summary("a"), summary("b")], seededRng([0]));
+    expect(result.endedReason).toBe("length");
+  });
+
+  it("puts pinned paths first in an open-ended flow, then draws as usual", () => {
+    const flow = record({ length: null, order: "random", paths: ["a", "b", "c"], required: ["a"] });
+    // Unpinned, 0.99 lands on "c"; pinned, the pool is just "a".
+    const first = pickNext(flow, abc(), seededRng([0.99]));
+    expect(first?.next.pathId).toBe("a");
+    const after = { ...flow, current: first?.next ?? null };
+    expect(pickNext(after, abc(), seededRng([0.99]))?.next.pathId).toBe("c");
+  });
+
+  it.each(["interleave", "serial", "random"] as const)(
+    "%s: a pinned path appears in every seeded 3-lesson flow over five paths",
+    (order) => {
+      const ids = ["a", "b", "c", "d", "e"];
+      const summaries = ids.map((id) => summary(id));
+      for (let seed = 1; seed <= 25; seed++) {
+        // A small LCG, so each seed is a different but repeatable run.
+        let state = seed;
+        const rng = () => {
+          state = (state * 1103515245 + 12345) % 2147483648;
+          return state / 2147483648;
+        };
+        let flow = record({ length: 3, order, paths: ids, required: ["e"] });
+        const first = pickNext(flow, summaries, rng);
+        flow = { ...flow, current: first?.next ?? null, cursor: first?.cursor ?? 0 };
+        while (flow.endedReason === null && flow.current !== null) {
+          const done = { ...flow.current, title: "", outcome: null };
+          flow = advanceRecord(flow, done, summaries, rng);
+        }
+        expect(flow.completed).toHaveLength(3);
+        expect(flow.completed.map((c) => c.pathId)).toContain("e");
+      }
+    },
+  );
 });
