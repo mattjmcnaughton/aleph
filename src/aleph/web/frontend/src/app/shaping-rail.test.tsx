@@ -480,51 +480,38 @@ describe("Shaping rail — composer state machine (PRD §5.6)", () => {
   });
 });
 
-describe("Shaping rail — Shift+Enter sends", () => {
-  it("[AL-330] Shift+Enter sends the draft as typed content", async () => {
+describe("Shaping rail — Enter sends, Shift+Enter breaks the line", () => {
+  it("[AL-330] Enter sends the draft, line breaks and all, as typed content", async () => {
     await openShapingRail();
 
-    fireEvent.change(composer(), { target: { value: "Add practice on narrowing" } });
-    fireEvent.keyDown(composer(), { key: "Enter", shiftKey: true });
+    fireEvent.change(composer(), { target: { value: "Add practice\non narrowing" } });
+    fireEvent.keyDown(composer(), { key: "Enter" });
 
     await waitFor(() => expect(shapingSendBodies()).toHaveLength(1));
     expect(shapingSendBodies()[0]).toEqual({
-      content: "Add practice on narrowing",
+      content: "Add practice\non narrowing",
       source: "typed",
     });
   });
 
-  // A regression guard, not the red half of a red-green pair: with the gesture
-  // deleted outright this would still pass. It is here to fail the day someone
-  // "corrects" the binding to the conventional Enter-sends.
-  it("[AL-330] plain Enter does not send — it is left to insert a newline", async () => {
+  it("[AL-330] Shift+Enter, a composing Enter and return on a touch screen do not send", async () => {
     await openShapingRail();
 
+    // Same shape of proof as the tutor rail: only the last ask arrives.
     fireEvent.change(composer(), { target: { value: "Still writing this" } });
-    fireEvent.keyDown(composer(), { key: "Enter" });
-
-    // A send is async, so asserting "nothing went out" on the next line would
-    // pass even with a request in flight. The negative is proved instead by
-    // sending a *different* ask afterwards and finding exactly one body: the
-    // second one.
-    fireEvent.change(composer(), { target: { value: "Sent on purpose" } });
     fireEvent.keyDown(composer(), { key: "Enter", shiftKey: true });
-
-    await waitFor(() => expect(shapingSendBodies()).toHaveLength(1));
-    expect(shapingSendBodies()[0].content).toBe("Sent on purpose");
-  });
-
-  it("[AL-330] Shift+Enter mid-IME-composition does not send", async () => {
-    await openShapingRail();
-
-    // Mid-composition the characters are still in the IME's buffer, not in the
-    // controlled value — sending here would post the stale prefix and eat the
-    // commit chord. Same shape of proof as above.
     fireEvent.change(composer(), { target: { value: "制約" } });
-    fireEvent.keyDown(composer(), { key: "Enter", shiftKey: true, isComposing: true });
+    fireEvent.keyDown(composer(), { key: "Enter", isComposing: true });
+    fireEvent.keyDown(composer(), { key: "Enter", keyCode: 229 });
+
+    // On a touch screen return starts a new line; the Send button sends.
+    const fine = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === "(pointer: coarse)" })) as typeof fine;
+    fireEvent.keyDown(composer(), { key: "Enter" });
+    window.matchMedia = fine;
 
     fireEvent.change(composer(), { target: { value: "制約の練習を追加して" } });
-    fireEvent.keyDown(composer(), { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(composer(), { key: "Enter" });
 
     await waitFor(() => expect(shapingSendBodies()).toHaveLength(1));
     expect(shapingSendBodies()[0].content).toBe("制約の練習を追加して");

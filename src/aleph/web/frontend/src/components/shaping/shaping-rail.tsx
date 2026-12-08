@@ -20,7 +20,7 @@
 
 import { type Ref, useRef, useState } from "react";
 import { AlephGlyph } from "../aleph-logo";
-import { handleComposerKeyDown } from "../../lib/composer-keys";
+import { sendOnEnter } from "../../lib/composer-keys";
 import { Markdown } from "../markdown";
 import { TutorModelPicker } from "../model-picker";
 import { ModelKeyPrompt } from "../model-key-prompt";
@@ -496,9 +496,7 @@ function Composer({
           aria-label="Ask to change this path"
           value={shaping.draft}
           onChange={(event) => shaping.setDraft(event.target.value)}
-          onKeyDown={(event) =>
-            handleComposerKeyDown(event, () => shaping.send(shaping.draft, "typed"))
-          }
+          onKeyDown={(event) => sendOnEnter(event, () => shaping.send(shaping.draft, "typed"))}
           disabled={streaming}
           rows={1}
           maxLength={SHAPING_MESSAGE_MAX_LENGTH}

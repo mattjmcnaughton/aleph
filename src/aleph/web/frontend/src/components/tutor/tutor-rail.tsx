@@ -17,7 +17,7 @@
 
 import { useState } from "react";
 import { AlephGlyph } from "../aleph-logo";
-import { handleComposerKeyDown } from "../../lib/composer-keys";
+import { sendOnEnter } from "../../lib/composer-keys";
 import { Markdown } from "../markdown";
 import { TutorModelPicker } from "../model-picker";
 import { ModelKeyPrompt } from "../model-key-prompt";
@@ -467,16 +467,14 @@ function Composer({
           aria-label="Ask about this lesson"
           value={tutor.draft}
           onChange={(event) => tutor.setDraft(event.target.value)}
-          onKeyDown={(event) =>
-            handleComposerKeyDown(event, () => tutor.send(tutor.draft, "typed"))
-          }
+          onKeyDown={(event) => sendOnEnter(event, () => tutor.send(tutor.draft, "typed"))}
           disabled={streaming}
           rows={1}
           maxLength={TUTOR_MESSAGE_MAX_LENGTH}
           placeholder="Ask about this lesson…"
           // One row until the question needs more: `field-sizing: content`
           // grows the box with its text (then it scrolls), so
-          // the multi-line question Shift+Enter exists for (`composer-keys.ts`)
+          // a multi-line question (Shift+Enter, `composer-keys.ts`)
           // is not edited through a one-line window. Browsers without it keep
           // the one row and scroll inside it.
           className="min-h-11 min-w-0 flex-1 resize-none [field-sizing:content] max-h-[min(8rem,calc(var(--tutor-viewport-height,100dvh)*0.2))] bg-transparent px-1 py-2.5 text-base leading-6 text-porcelain placeholder:text-mist focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"

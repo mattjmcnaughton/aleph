@@ -1,46 +1,29 @@
-// Shared send gesture for the rail composers (tutor and shaping alike): a
-// textarea has to hold both "type a question" and "send the question", and
-// here plain `Enter` is reserved for the former — a learner mid-sentence who
-// taps Enter for a line break gets a line break, never a send. Shift+Enter is
-// the send gesture instead.
+// Shared send gesture for the rail composers (tutor and shaping alike), and the
+// same contract every one of Matt's apps with an agent chat box follows:
 //
-// **This is deliberately the inverse of the common convention.** Every
-// mainstream chat UI sends on bare Enter and breaks the line on Shift+Enter;
-// Aleph does the opposite because a question about a Read passage is often
-// several lines long, and losing one to an accidental send costs more than a
-// send costs an extra modifier. Do not "fix" the inversion — it is the asked-for
-// behaviour, and both rails must keep agreeing on it.
+//  - Enter sends, with or without Cmd, Ctrl or Alt. Shift+Enter is left to the
+//    textarea, which starts a new line at the caret.
+//  - Enter that confirms an input-method candidate never sends. Mid-composition
+//    the characters live in the IME's buffer, not in the controlled `value`, so
+//    sending there would post the stale prefix and eat the commit chord. Safari
+//    reports that Enter only as `keyCode === 229`.
+//  - On a touch screen return starts a new line and the Send button sends: a
+//    phone keyboard has no Shift+Enter, so return is its only way to break a line.
+//
+// Pair it with a box that grows with its text up to a max height and a Send
+// button that is always shown on touch screens.
 
 import type { KeyboardEvent } from "react";
 
 /**
- * Wire this to a composer `<textarea>`'s `onKeyDown`. Fires `onSend` for any
- * `Enter` with `shiftKey` held — other modifiers are ignored, so
- * Ctrl/Cmd/Alt+Shift+Enter send too (a stray modifier held alongside the
- * gesture is a fat-finger, not a different intent). Enter *without* Shift
- * always falls through to the textarea's own newline.
- *
- * Two things it refuses:
- *
- *  - **A key held down** (`event.repeat`), so leaning on Shift+Enter cannot
- *    fire the same send twice.
- *  - **An in-flight IME composition** (`isComposing`, and its legacy
- *    `keyCode === 229` spelling). Mid-composition the characters live in the
- *    IME's buffer, not in the controlled `value` — so without this guard a
- *    learner composing Japanese or Chinese would have `preventDefault` eat the
- *    commit chord and send whatever was committed *before* the phrase they are
- *    still typing.
- *
- * Disabled/streaming composers do not need a guard here: the rails' own
- * `send` already refuses while `status === "streaming"` (the same guard the
- * form's submit and the suggestion chips rely on), so this simply calls it.
+ * Wire this to a composer `<textarea>`'s `onKeyDown`. Disabled/streaming
+ * composers need no guard here: the rails' own `send` already refuses while
+ * `status === "streaming"`, so this simply calls it.
  */
-export function handleComposerKeyDown(
-  event: KeyboardEvent<HTMLTextAreaElement>,
-  onSend: () => void,
-): void {
+export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, send: () => void): void {
+  if (event.key !== "Enter" || event.shiftKey) return;
   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-  if (event.key !== "Enter" || !event.shiftKey || event.repeat) return;
+  if (window.matchMedia?.("(pointer: coarse)").matches) return;
   event.preventDefault();
-  onSend();
+  send();
 }
