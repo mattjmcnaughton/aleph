@@ -28,12 +28,16 @@ cd src/aleph/web/frontend && pnpm install
 ### Amp orbs
 
 `.agents/setup` installs the Node version in `.nvmrc`, pnpm 10.33.0, Python
-3.12, just 1.58.0, and the backend, frontend, and release dependencies from lockfiles.
+3.12, just 1.58.0, the backend, frontend, and release dependencies from lockfiles,
+the Playwright chromium build, and `psql` (which `just test-e2e` uses to create its database).
 The official just release binary is verified against a pinned SHA-256 checksum
 and installed in `~/.local/bin`; no Rust compiler or Python wrapper is needed.
 It leaves `.env` untouched; copy the template when configuring the app. Node is installed
 under the user's home directory; a login-shell hook makes the toolchain
-available to subsequent Amp commands and supervised services.
+available to subsequent Amp commands and supervised services. That hook can be
+lost when Amp saves an orb snapshot, so the `justfile` also puts the pinned Node
+first on `PATH` for every recipe: the orb image's newer Node fails the frontend
+tests (its `fetch` rejects jsdom's `AbortSignal`).
 
 Setup is safe to rerun (`.agents/setup`). Amp runs it when preparing an orb
 without an exact cached snapshot; it does not run on every resume. No resume

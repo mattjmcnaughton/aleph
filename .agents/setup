@@ -8,12 +8,14 @@ trap 'rm -rf "$download"' EXIT
 
 # The orb supplies Docker and its apt repository, but not always the plugins
 # required by the production-image smoke test. Do not start a daemon in setup.
-docker_plugins=()
-docker compose version >/dev/null 2>&1 || docker_plugins+=(docker-compose-plugin)
-docker buildx version >/dev/null 2>&1 || docker_plugins+=(docker-buildx-plugin)
-if ((${#docker_plugins[@]})); then
+apt_packages=()
+docker compose version >/dev/null 2>&1 || apt_packages+=(docker-compose-plugin)
+docker buildx version >/dev/null 2>&1 || apt_packages+=(docker-buildx-plugin)
+# `just test-e2e` creates its database with psql.
+command -v psql >/dev/null 2>&1 || apt_packages+=(postgresql-client)
+if ((${#apt_packages[@]})); then
     sudo apt-get update
-    sudo apt-get install -y --no-install-recommends "${docker_plugins[@]}"
+    sudo apt-get install -y --no-install-recommends "${apt_packages[@]}"
 fi
 
 # Orbs provide curl, tar, xz, npm and uv. Install a private Node rather than
@@ -87,6 +89,9 @@ time uv sync --python 3.12 --dev --frozen
 echo "==> Locked release and frontend dependencies"
 time pnpm install --frozen-lockfile
 time pnpm --dir src/aleph/web/frontend install --frozen-lockfile
+
+echo "==> Playwright chromium (the build the locked Playwright expects, as in CI)"
+time pnpm --dir src/aleph/web/frontend exec playwright install chromium
 
 echo "==> Setup complete (backing services are started separately)"
 node --version

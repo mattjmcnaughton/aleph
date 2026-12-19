@@ -1,5 +1,11 @@
 fe_dir := "src/aleph/web/frontend"
 
+# Prefer the private Node that `.agents/setup` installs for `.nvmrc`, when present.
+# Orb base images ship a newer Node whose fetch rejects jsdom's AbortSignal, which
+# fails every frontend test that streams or aborts a request; a shell-profile PATH
+# hook does not survive orb snapshots, so the recipes pin it themselves.
+export PATH := `node_bin="$HOME/.local/share/aleph-node/$(cat .nvmrc)/bin"; if [ -x "$node_bin/node" ]; then printf '%s:%s' "$node_bin" "$PATH"; else printf '%s' "$PATH"; fi`
+
 # Check formatting (backend + frontend)
 fmt: fmt-be fmt-fe
 
