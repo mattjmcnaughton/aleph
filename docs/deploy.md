@@ -91,7 +91,7 @@ Four of those five (`SESSION_SECRET_KEY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET`) are **fail-fast**: a production boot missing any of them raises
 at startup rather than serving in a degraded state. There is no `EXA_API_KEY`:
 web search runs on each learner's own Exa key ([model-keys.md](model-keys.md#search-keys)),
-so an old `EXA_API_KEY` secret is read by nothing and can be unset.
+and the old shared `EXA_API_KEY` secret has been unset.
 
 ### Optional
 

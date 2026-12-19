@@ -65,10 +65,8 @@ key carries whatever limit they set there). Settings reads spend live from
 
 Right after the deploy that removed the shared key, every learner, the owner
 included, has no key until they add one, so do step 1 first. Paths and lessons
-that were pending then resume on their own. The `OPENROUTER_API_KEY` Fly
-secret is no longer read by anything and can be unset
-(`fly secrets unset -a aleph-prod-mattjmcnaughton OPENROUTER_API_KEY`) once AI
-works on your own key.
+that were pending then resume on their own. The old shared
+`OPENROUTER_API_KEY` Fly secret has been unset.
 
 ## Search keys
 
@@ -89,6 +87,5 @@ feature still works.
 Right after the deploy that removed the shared key, nobody has an Exa key, so
 Beats pause (they resume on their own once their owner adds one) and new paths
 can't ask for web search. Existing paths created with search keep generating,
-without search. The owner should add their Exa key first. The `EXA_API_KEY` Fly
-secret is then read by nothing and can be unset
-(`fly secrets unset -a aleph-prod-mattjmcnaughton EXA_API_KEY`).
+without search. The owner should add their Exa key first. The old shared
+`EXA_API_KEY` Fly secret has been unset.
