@@ -328,25 +328,53 @@ async def test_timed_ticks_resume_admitted_work_across_processes(
         )
     code = """
 import asyncio
+from sqlalchemy import text
 from aleph import db
 from aleph.config import Settings
 from aleph.jobs.tick import run_steps
 from aleph.services.briefing import BriefingService
 from aleph.services.scheduled_beats import run_beats
 
+researching = asyncio.Event()
+LOCK_WAITERS = text(
+    "SELECT pid FROM pg_stat_activity"
+    " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+)
+
 class InterruptedService(BriefingService):
     async def run_research(self, *args, **kwargs):
+        researching.set()
         await asyncio.Event().wait()
+
+async def lock_waiters():
+    async with db.async_session() as session:
+        return set(await session.scalars(LOCK_WAITERS))
 
 async def main():
     # A fresh process misses the suite's no-key-needed fixture; the stub does too.
     config = Settings(
         max_concurrent_generations=1, job_beat_batch_size=4, model_default="stub"
     )
+    # An earlier process's lock wait may outlive it, so only a new one counts.
+    earlier = await lock_waiters()
+
+    async def expire_once_parked(deadline):
+        # Admitted work is parked on the test's account lock, or in research.
+        while not researching.is_set() and not (await lock_waiters() - earlier):
+            await asyncio.sleep(0.02)
+        deadline.reschedule(asyncio.get_running_loop().time())
+
     async def beats():
-        return await run_beats(InterruptedService(), config=config)
+        # Expire the step once its work is parked, not after a fixed delay: a
+        # loaded machine can take longer than any short delay just to admit it.
+        async with asyncio.timeout(None) as deadline:
+            watcher = asyncio.create_task(expire_once_parked(deadline))
+            try:
+                return await run_beats(InterruptedService(), config=config)
+            finally:
+                watcher.cancel()
     try:
-        return await run_steps([("beats", beats)], timeout_seconds=0.5)
+        return await run_steps([("beats", beats)], timeout_seconds=10)
     finally:
         await db.dispose_engine()
 
