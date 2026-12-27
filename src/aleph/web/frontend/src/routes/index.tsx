@@ -18,6 +18,7 @@ import { BeatCard, hasUnreadBriefs } from "../components/beat-card";
 import { ContinueCard } from "../components/continue-card";
 import { FlowDoor } from "../components/flow/flow-door";
 import { LearningDoor } from "../components/learning-door";
+import { LuckyDoor } from "../components/lucky-door";
 import { ListRow, RowActions, RowChevron, RowTitle, type RowVariant } from "../components/list-row";
 import { type NewMenuItem, NewMenu } from "../components/new-menu";
 import { SectionHeader } from "../components/section-header";
@@ -320,8 +321,9 @@ function Home() {
         <div className="min-w-0 lg:col-start-1">
           {/* One tap back into yesterday's work, above everything else. */}
           <ContinueCard path={resumeTarget} />
-          {/* `FlowDoor` decides itself whether it has anything to show. */}
+          {/* `FlowDoor` and `LuckyDoor` each decide themselves whether they have anything to show. */}
           <FlowDoor paths={paths} />
+          <LuckyDoor paths={paths} />
           <LearningDoor />
         </div>
 

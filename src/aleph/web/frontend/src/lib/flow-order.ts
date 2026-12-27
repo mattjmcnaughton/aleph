@@ -9,26 +9,57 @@ import type { PathSummary } from "./api";
 // circular import even though `flow.ts` imports values back from this module.
 import type { FlowCompletion, FlowOrder, FlowRecord } from "./flow";
 
+function isEligiblePath(path: PathSummary): boolean {
+  return path.status === "ready" && path.next_lesson !== null;
+}
+
 /**
- * The scoped paths a flow can still draw from (flow TDD §5.1): kept where
- * `status === "ready" && next_lesson !== null`, in **scope order** (the order
- * the learner picked them in `scope`), not `summaries`' order — interleave and
- * serial both walk scope order, so that order has to survive filtering.
+ * The paths a draw can still pull a lesson from (flow TDD §5.1): kept where
+ * `status === "ready" && next_lesson !== null`. When `scope` is given, kept in
+ * **scope order** (the order the learner picked them in `scope`), not
+ * `summaries`' order — interleave and serial both walk scope order, so that
+ * order has to survive filtering. When `scope` is omitted, every ready path
+ * with a next lesson is returned in `summaries`' order.
  *
- * A Beat never appears here at all: the setup sheet reads `GET /paths` only
- * (flow TDD §5.1), so there is nothing to exclude — a Beat was never in the
- * candidate list to begin with.
+ * A Beat never appears here at all: callers read `GET /paths` only (flow TDD
+ * §5.1), so there is nothing to exclude — a Beat was never in the candidate
+ * list to begin with.
  */
-export function eligiblePaths(summaries: PathSummary[], scope: string[]): PathSummary[] {
+export function eligiblePaths(summaries: PathSummary[], scope?: string[]): PathSummary[] {
+  if (scope === undefined) {
+    return summaries.filter(isEligiblePath);
+  }
   const byId = new Map(summaries.map((path) => [path.id, path]));
   const result: PathSummary[] = [];
   for (const pathId of scope) {
     const path = byId.get(pathId);
-    if (path && path.status === "ready" && path.next_lesson !== null) {
+    if (path && isEligiblePath(path)) {
       result.push(path);
     }
   }
   return result;
+}
+
+/**
+ * Draw one eligible path's next available lesson uniformly at random,
+ * excluding `excludePathId` when at least one other path is eligible (the Flow
+ * anti-repeat rule, D3). Shared by Flow's random order and Home's "I'm feeling
+ * lucky" draw so both reuse the same picker.
+ */
+export function pickRandomLesson(
+  eligible: PathSummary[],
+  rng: () => number,
+  excludePathId?: string | null,
+): { lessonId: string; pathId: string } | null {
+  if (eligible.length === 0) return null;
+  let candidates = eligible;
+  if (eligible.length > 1 && excludePathId) {
+    const withoutExcluded = eligible.filter((candidate) => candidate.id !== excludePathId);
+    if (withoutExcluded.length > 0) candidates = withoutExcluded;
+  }
+  const draw = candidates[Math.floor(rng() * candidates.length)];
+  if (!draw?.next_lesson) return null;
+  return { lessonId: draw.next_lesson.id, pathId: draw.id };
 }
 
 /** `N left` on the setup sheet and the receipt's ledger (flow TDD §5.1). */
@@ -114,14 +145,9 @@ export function pickNext(
       // path exists — the anti-repeat rule (D3). With exactly one eligible
       // path left, that same path is drawn again; that is the scope running
       // down to it, not a bug (flow TDD §5.2).
-      let candidates = pool;
-      if (pool.length > 1 && flow.current !== null) {
-        const withoutCurrent = pool.filter((candidate) => candidate.id !== flow.current?.pathId);
-        if (withoutCurrent.length > 0) candidates = withoutCurrent;
-      }
-      const draw = candidates[Math.floor(rng() * candidates.length)];
-      if (!draw?.next_lesson) return null;
-      return { next: { lessonId: draw.next_lesson.id, pathId: draw.id }, cursor: flow.cursor };
+      const next = pickRandomLesson(pool, rng, flow.current?.pathId);
+      if (next === null) return null;
+      return { next, cursor: flow.cursor };
     }
     default: {
       // Exhaustiveness guard — `FlowOrder` has exactly three members, so this

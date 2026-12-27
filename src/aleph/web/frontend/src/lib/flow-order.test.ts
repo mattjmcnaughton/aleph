@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { PathSummary } from "./api";
 import type { FlowRecord } from "./flow";
-import { advanceRecord, eligiblePaths, lessonsLeft, pickNext } from "./flow-order";
+import {
+  advanceRecord,
+  eligiblePaths,
+  lessonsLeft,
+  pickNext,
+  pickRandomLesson,
+} from "./flow-order";
 
 // Pure-function coverage for flow TDD §5.1-§5.3 — no storage, no query
 // client, no real `Math.random`: every rng here is a seeded stub, and every
@@ -87,6 +93,56 @@ describe("eligiblePaths", () => {
 
   it("a scope id absent from summaries is silently skipped, not an error", () => {
     expect(eligiblePaths([summary("a")], ["missing", "a"]).map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("returns every ready path with a next lesson when scope is omitted", () => {
+    const summaries = [
+      summary("done", { nextLessonId: null }),
+      summary("a"),
+      summary("gen", { status: "generating" }),
+      summary("failed", { status: "failed" }),
+      summary("refused", { status: "refused" }),
+      summary("b"),
+    ];
+    expect(eligiblePaths(summaries).map((p) => p.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("pickRandomLesson", () => {
+  it("returns null when no path is eligible", () => {
+    expect(pickRandomLesson([], seededRng([0]))).toBeNull();
+  });
+
+  it("draws uniformly across all eligible paths when no path is excluded", () => {
+    const eligible = [summary("a"), summary("b"), summary("c")];
+    expect(pickRandomLesson(eligible, seededRng([0]))).toEqual({
+      lessonId: "a-next",
+      pathId: "a",
+    });
+    expect(pickRandomLesson(eligible, seededRng([0.5]))).toEqual({
+      lessonId: "b-next",
+      pathId: "b",
+    });
+    expect(pickRandomLesson(eligible, seededRng([0.99]))).toEqual({
+      lessonId: "c-next",
+      pathId: "c",
+    });
+  });
+
+  it("excludes excludePathId when at least one other path is eligible", () => {
+    const eligible = [summary("a"), summary("b")];
+    expect(pickRandomLesson(eligible, seededRng([0]), "a")).toEqual({
+      lessonId: "b-next",
+      pathId: "b",
+    });
+  });
+
+  it("falls back to the single eligible path even when it matches excludePathId", () => {
+    const eligible = [summary("a")];
+    expect(pickRandomLesson(eligible, seededRng([0]), "a")).toEqual({
+      lessonId: "a-next",
+      pathId: "a",
+    });
   });
 });
 
