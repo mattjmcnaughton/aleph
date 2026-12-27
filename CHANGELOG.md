@@ -1,3 +1,10 @@
+# [1.73.0](https://github.com/mattjmcnaughton/aleph/compare/v1.72.1...v1.73.0) (2026-12-27)
+
+
+### Features
+
+* **home:** add I'm feeling lucky to open a random lesson from active paths ([14432fd](https://github.com/mattjmcnaughton/aleph/commit/14432fd2f204e91e29eebd9a37829ade0bb4e783))
+
 ## [1.72.1](https://github.com/mattjmcnaughton/aleph/compare/v1.72.0...v1.72.1) (2026-12-08)
 
 
