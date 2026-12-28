@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -10,6 +11,31 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from aleph.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def default_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every unit test against ``Settings`` defaults, not the local environment.
+
+    Orbs and dev machines keep a ``.env`` (copied from ``.env.example``) for the
+    integration suite, and the shell may export the same variables; either would
+    leak values such as ``OIDC_API_AUDIENCE`` or ``LOG_FORMAT`` into unit tests.
+    This stops ``Settings()`` from reading the dotenv, removes every settings
+    variable from the environment, and resets the live ``config.settings``
+    singleton (already built from ``.env`` at import) to the defaults. Tests can
+    still ``monkeypatch.setenv`` or ``setattr`` on top; all of it is undone after.
+    """
+    from aleph.config import Settings
+    from aleph.config import settings as live_settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    fields = set(Settings.model_fields)
+    for name in list(os.environ):
+        if name.lower() in fields:
+            monkeypatch.delenv(name)
+    defaults = Settings()
+    for name in fields:
+        monkeypatch.setattr(live_settings, name, getattr(defaults, name))
 
 
 @pytest.fixture
